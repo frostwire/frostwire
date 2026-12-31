@@ -94,6 +94,16 @@ pub struct VideoDownload {
     pub audio_only: bool,
 }
 
+fn telluride_code(error: &telluride::Error, fallback: ErrorCode) -> ErrorCode {
+    use telluride::Error;
+    match error {
+        Error::Network(_) | Error::Http { .. } | Error::Download(_) => ErrorCode::Network,
+        Error::Io(_) => ErrorCode::Io,
+        Error::InvalidUrl(_) => ErrorCode::InvalidInput,
+        _ => fallback,
+    }
+}
+
 fn extract(url: &str) -> Result<telluride::model::Info> {
     let fetcher = UreqFetcher::new(false);
     let ctx = Context {
@@ -101,8 +111,13 @@ fn extract(url: &str) -> Result<telluride::model::Info> {
         max_entries: MAX_PLAYLIST_ENTRIES,
     };
     telluride::app::extract_video(&ctx, url).map_err(|e| {
-        FwError::new(ErrorCode::NotFound, format!("no video or audio found: {e}"))
-            .with_hint("check the URL; `fw video --info <url>` shows what Telluride sees")
+        let code = telluride_code(&e, ErrorCode::NotFound);
+        if code == ErrorCode::NotFound {
+            FwError::new(code, format!("no video or audio found: {e}"))
+                .with_hint("check the URL; `fw video --info <url>` shows what Telluride sees")
+        } else {
+            FwError::new(code, format!("could not read the page: {e}"))
+        }
     })
 }
 
@@ -119,8 +134,9 @@ fn check_url(url: &str) -> Result<()> {
 /// Finds what Telluride sees on a page.
 ///
 /// # Errors
-/// [`ErrorCode::InvalidInput`] for a non-HTTP URL, [`ErrorCode::NotFound`] when there is no
-/// media.
+/// [`ErrorCode::InvalidInput`] for an invalid or non-HTTP URL, [`ErrorCode::Network`] if
+/// the page request fails, [`ErrorCode::Io`] for file errors and [`ErrorCode::NotFound`]
+/// if no video or audio is found.
 pub fn info(url: &str) -> Result<VideoInfo> {
     check_url(url)?;
     let i = extract(url)?;
@@ -223,8 +239,8 @@ fn with_own_name(info: &telluride::model::Info, url: &str) -> telluride::model::
 /// copying progress lines to `progress` when given.
 ///
 /// # Errors
-/// [`ErrorCode::InvalidInput`] for a non-HTTP URL, [`ErrorCode::NotFound`] when there is no
-/// media, [`ErrorCode::Network`] when the download fails, [`ErrorCode::Io`] for the folder.
+/// The same errors as [`info`], plus [`ErrorCode::Network`] if the media download fails
+/// and [`ErrorCode::Io`] if the folder cannot be created or the file cannot be written.
 pub fn download(
     url: &str,
     dir: &Path,
@@ -254,7 +270,12 @@ pub fn download(
         &cfg,
     );
     let _ = tee.flush();
-    result.map_err(|e| FwError::new(ErrorCode::Network, format!("the download failed: {e}")))?;
+    result.map_err(|e| {
+        FwError::new(
+            telluride_code(&e, ErrorCode::Network),
+            format!("the download failed: {e}"),
+        )
+    })?;
     let log = String::from_utf8_lossy(&tee.kept).into_owned();
     let name = saved_file_from_log(&log).ok_or_else(|| {
         FwError::internal("Telluride finished without saying which file it saved")

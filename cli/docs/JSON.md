@@ -74,7 +74,7 @@ Failure:
 | 1 | `internal` | a bug or an unexpected condition |
 | 2 | `usage` | the command line could not be parsed |
 | 3 | `daemon_not_running` | the command needs the engine: run `fw start` |
-| 4 | `not_found` | a transfer, file, settings key or schema was not found |
+| 4 | `not_found` | a missing transfer, file, settings key or schema, or a page without video or audio |
 | 5 | `invalid_input` | an argument or value is not valid (a bad magnet, size or port, or an id that is too short) |
 | 6 | `network` | a network request failed (search, a .torrent URL, a video page) |
 | 7 | `io` | reading or writing a file failed |
