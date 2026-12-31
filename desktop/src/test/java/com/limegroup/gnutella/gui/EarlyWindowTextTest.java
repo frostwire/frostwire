@@ -81,6 +81,14 @@ class EarlyWindowTextTest {
     assertTrue(sample.contains("FrostWire Setup Wizard") && sample.contains("Next >>"), sample);
   }
 
+  @Test
+  void theSampleIncludesTheSeedingPageBulletEvenInEnglish() {
+    EarlyWindowText.strings();
+    I18n.setLocale(Locale.ENGLISH);
+
+    assertTrue(EarlyWindowText.sample().contains("\u2022"));
+  }
+
   /** A Japanese user's first windows load the Japanese font, so the sample is in Japanese. */
   @Test
   void theSampleIsInTheUsersLanguage() {

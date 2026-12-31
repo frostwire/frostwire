@@ -60,6 +60,7 @@ public final class EarlyWindowText {
         I18n.tr("Seed finished downloads."),
         I18n.tr("Don't seed finished downloads."),
         I18n.tr("Seeding & Publishing"),
+        "\u2022", // SeedingPublishingWindow checks this label's font on Windows.
         I18n.tr("State Your Intent"),
         // The main window: its menus (the menu package), header tabs (SearchTab, TransfersTab,
         // LibraryTab) and the Transfers tab's filter.
