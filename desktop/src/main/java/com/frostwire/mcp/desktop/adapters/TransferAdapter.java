@@ -258,11 +258,18 @@ public final class TransferAdapter {
   }
 
   private static List<com.frostwire.gui.bittorrent.BTDownload> snapshotGuiDownloads() {
-    if (SwingUtilities.isEventDispatchThread()) {
-      return BTDownloadMediator.instance().getDataModel().snapshotAllDownloads();
-    }
-    FutureTask<List<com.frostwire.gui.bittorrent.BTDownload>> snapshot =
-        new FutureTask<>(() -> BTDownloadMediator.instance().getDataModel().snapshotAllDownloads());
+    return onEdt(() -> BTDownloadMediator.instance().getDataModel().snapshotAllDownloads());
+  }
+
+  /** Check the table's existing hash set without taking another snapshot. */
+  public static boolean isRegistered(BTDownload download) {
+    String hash = download.getInfoHash();
+    return onEdt(() -> BTDownloadMediator.instance().isDownloading(hash));
+  }
+
+  private static <T> T onEdt(Supplier<T> read) {
+    if (SwingUtilities.isEventDispatchThread()) return read.get();
+    FutureTask<T> snapshot = new FutureTask<>(read::get);
     SwingUtilities.invokeLater(snapshot);
     try {
       return snapshot.get(2, TimeUnit.SECONDS);

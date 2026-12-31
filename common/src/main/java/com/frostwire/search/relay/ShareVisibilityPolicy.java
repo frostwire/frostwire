@@ -7,6 +7,9 @@
 
 package com.frostwire.search.relay;
 
+import java.util.Set;
+import java.util.function.Supplier;
+
 /**
  * Decides whether a local-index row may appear in Local search results and in answers to remote
  * distributed-search queries.
@@ -20,6 +23,36 @@ public interface ShareVisibilityPolicy {
 
   /** Always include (used when "include inactive shares" is on). */
   ShareVisibilityPolicy INCLUDE_ALL = infoHashHex -> true;
+
+  /**
+   * One announcement only. Live policies supply lowercase v1 keys and recheck the same transfers.
+   * Plain predicates have no key set and are evaluated as each page arrives.
+   */
+  record Catalog(Set<String> hashes, ShareVisibilityPolicy recheck) {
+    boolean contains(String hash) {
+      return hashes == null
+          ? ShareVisibility.isPubliclyShared(hash, recheck)
+          : hashes.contains(hash);
+    }
+  }
+
+  default Catalog publiclySharedHashes() {
+    return new Catalog(null, this);
+  }
+
+  static ShareVisibilityPolicy catalog(ShareVisibilityPolicy policy, Supplier<Catalog> scan) {
+    return new ShareVisibilityPolicy() {
+      @Override
+      public boolean isVisible(String hash) {
+        return policy.isVisible(hash);
+      }
+
+      @Override
+      public Catalog publiclySharedHashes() {
+        return scan.get();
+      }
+    };
+  }
 
   /**
    * Tells whether a torrent may be shown in local search results and returned to remote searchers.

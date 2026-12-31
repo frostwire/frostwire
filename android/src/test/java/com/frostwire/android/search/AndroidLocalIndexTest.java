@@ -19,6 +19,7 @@ import android.database.DatabaseUtils;
 import android.database.SQLException;
 import android.database.sqlite.SQLiteCursor;
 import android.database.sqlite.SQLiteDatabase;
+import com.frostwire.search.relay.LocalIndex;
 import com.frostwire.search.relay.LocalSharedTorrent;
 import com.frostwire.util.Hex;
 import java.util.ArrayDeque;
@@ -415,17 +416,17 @@ public class AndroidLocalIndexTest {
   }
 
   @Test
-  public void markPublished_and_needsRepublish() {
-    LocalSharedTorrent t = makeTorrent("pub001", "Publishable", 100, 1);
-    index.upsert(t);
-
-    List<String> needs = index.needsRepublish(System.currentTimeMillis() / 1000, 3600);
-    assertTrue(needs.contains(t.infoHashHex()));
-
-    index.markPublished(t.infoHashHex(), System.currentTimeMillis() / 1000);
-
-    List<String> needsAfter = index.needsRepublish(System.currentTimeMillis() / 1000, 3600);
-    assertFalse(needsAfter.contains(t.infoHashHex()));
+  public void recentHashesPageThroughTiedTimes() {
+    LocalSharedTorrent first = makeTorrent("first", "First", 100, 1, 123);
+    LocalSharedTorrent second = makeTorrent("second", "Second", 100, 1, 123);
+    index.upsert(first);
+    index.upsert(second);
+    List<LocalIndex.RecentHash> both = index.recentHashes(null, 2);
+    assertEquals(2, both.size());
+    assertEquals(both.subList(1, 2), index.recentHashes(null, 16, both.get(1).hash(), "missing"));
+    assertTrue(both.get(0).hash().compareTo(both.get(1).hash()) > 0);
+    assertEquals(both.subList(1, 2), index.recentHashes(both.get(0), 1));
+    assertTrue(index.recentHashes(both.get(1), 1).isEmpty());
   }
 
   @Test

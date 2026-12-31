@@ -289,11 +289,7 @@ class DhtAdvertiserTest {
             return List.of();
           }
 
-          public void markPublished(String hash, long timestamp) {
-            fail("late markPublished");
-          }
-
-          public List<String> needsRepublish(long now, long threshold) {
+          public List<RecentHash> recentHashes(RecentHash after, int limit, String... only) {
             entered.countDown();
             awaitUninterruptibly(release);
             return List.of();
@@ -308,7 +304,7 @@ class DhtAdvertiserTest {
     DhtAdvertiser owner =
         new DhtAdvertiser(
             publisher,
-            new IndexAnnouncementPublisher(index, identity),
+            new IndexAnnouncementPublisher(index, identity, ShareVisibilityPolicy.INCLUDE_ALL),
             1,
             () -> session,
             true,

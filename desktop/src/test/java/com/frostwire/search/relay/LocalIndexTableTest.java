@@ -23,6 +23,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -169,30 +170,118 @@ class LocalIndexTableTest {
     return json.append(']').toString();
   }
 
+  private static com.frostwire.jlibtorrent.SessionManager countingSession(AtomicInteger puts) {
+    return new com.frostwire.jlibtorrent.SessionManager() {
+      @Override
+      public void dhtPutItem(
+          byte[] publicKey, byte[] privateKey, com.frostwire.jlibtorrent.Entry entry, byte[] salt) {
+        puts.incrementAndGet();
+      }
+    };
+  }
+
   @Test
-  void announcingTheCatalogDoesNotLoadFileLists() throws Exception {
-    for (int i = 0; i < 20; i++) {
-      table.upsert(torrentWithFiles("Collection " + i, fileList(3000), 1000 + i));
+  void largeCatalogScansTransfersOnceAndRechecksOnlyManifestRows() throws Exception {
+    Set<String> active = new HashSet<>();
+    String files = fileList(3000);
+    for (int i = 1; i <= 1500; i++) {
+      LocalSharedTorrent row =
+          i <= 1480
+              ? sampleTorrent("Collection " + i, i + 1)
+              : torrentWithFiles("Collection " + i, files, i + 1);
+      table.upsert(row);
+      active.add(row.infoHashHex());
     }
-    IndexAnnouncementPublisher publisher =
-        new IndexAnnouncementPublisher(
-            table, IdentityKeys.generate(0), ShareVisibilityPolicy.INCLUDE_ALL);
-    com.frostwire.jlibtorrent.SessionManager session =
-        new com.frostwire.jlibtorrent.SessionManager() {
-          @Override
-          public void dhtPutItem(
-              byte[] publicKey,
-              byte[] privateKey,
-              com.frostwire.jlibtorrent.Entry entry,
-              byte[] salt) {}
+    AtomicInteger passes = new AtomicInteger();
+    AtomicInteger checks = new AtomicInteger();
+    ShareVisibilityPolicy single =
+        hash -> {
+          checks.incrementAndGet();
+          return active.contains(hash);
         };
+    ShareVisibilityPolicy policy =
+        ShareVisibilityPolicy.catalog(
+            hash -> fail("Final check must use the transfer from this tick"),
+            () -> {
+              passes.incrementAndGet();
+              return new ShareVisibilityPolicy.Catalog(new HashSet<>(active), single);
+            });
+    AtomicInteger keys = new AtomicInteger();
+    AtomicInteger summaries = new AtomicInteger();
+    LocalIndex measured =
+        (LocalIndex)
+            Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {LocalIndex.class},
+                (proxy, method, args) -> {
+                  Object result = method.invoke(table, args);
+                  switch (method.getName()) {
+                    case "recentHashes" -> keys.addAndGet(((List<?>) result).size());
+                    case "getSummary" -> summaries.incrementAndGet();
+                    default -> fail("Unexpected index access: " + method);
+                  }
+                  return result;
+                });
+    AtomicInteger puts = new AtomicInteger();
+    com.frostwire.jlibtorrent.SessionManager session = countingSession(puts);
+    IndexAnnouncementPublisher publisher =
+        new IndexAnnouncementPublisher(measured, IdentityKeys.generate(0), policy);
+    int rows = publisher.publishIfNeeded(session);
+    assertTrue(rows > 0);
+    assertEquals(rows, checks.getAndSet(0));
+    assertEquals(1, passes.getAndSet(0));
+    for (int tick = 0; tick < 3; tick++) {
+      keys.set(0);
+      summaries.set(0);
+      assertEquals(0, publisher.publishIfNeeded(session));
+      assertEquals(1, passes.getAndSet(0));
+      assertEquals(rows, checks.getAndSet(0));
+      assertEquals(16, keys.get());
+      assertEquals(rows + 1, summaries.get(), "one extra row to detect overflow");
+    }
+    assertEquals(1, puts.get());
+
+    LocalSharedTorrent older = sampleTorrent("Older than the advertised rows", 1);
+    table.upsert(older);
+    active.add(older.infoHashHex());
+    assertEquals(0, publisher.publishIfNeeded(session));
+    assertEquals(1, puts.get());
+    LocalSharedTorrent newest = sampleTorrent("Newest", 1502);
+    table.upsert(newest);
+    active.add(newest.infoHashHex());
     assertTrue(publisher.publishIfNeeded(session) > 0);
-    // The manifest has room for a few rows, so the others are due again on the next tick.
-    assertFalse(table.needsRepublish(System.currentTimeMillis() / 1000L, 100_000).isEmpty());
-    long before = ThreadAllocation.bytes();
-    assertTrue(publisher.publishIfNeeded(session) > 0);
-    long allocated = ThreadAllocation.bytes() - before;
-    assertTrue(allocated < 1024 * 1024, "bytes per announcement of 20 torrents: " + allocated);
+    assertEquals(2, puts.get());
+
+    active.clear();
+    active.add(older.infoHashHex());
+    active.add("0".repeat(40)); // A live seed with no index row.
+    checks.set(0);
+    assertEquals(1, publisher.publishIfNeeded(session));
+    assertEquals(1, checks.getAndSet(0));
+    keys.set(0);
+    summaries.set(0);
+    assertEquals(0, publisher.publishIfNeeded(session));
+    assertEquals(1, keys.get());
+    assertEquals(1, summaries.get());
+    assertEquals(1, checks.getAndSet(0));
+    assertEquals(3, puts.get());
+    active.remove(older.infoHashHex());
+    keys.set(0);
+    summaries.set(0);
+    assertEquals(0, publisher.publishIfNeeded(session));
+    assertEquals(0, publisher.publishIfNeeded(session));
+    assertEquals(0, keys.get());
+    assertEquals(0, summaries.get());
+    active.clear();
+    assertEquals(0, publisher.publishIfNeeded(session));
+    assertEquals(0, checks.get());
+    assertEquals(4, puts.get(), "withdraw once");
+
+    keys.set(0);
+    new IndexAnnouncementPublisher(
+            measured, IdentityKeys.generate(0), ShareVisibilityPolicy.INCLUDE_ALL)
+        .publishIfNeeded(session);
+    assertEquals(16, keys.get(), "plain predicates also stop after the first page");
   }
 
   @Test
@@ -746,19 +835,18 @@ class LocalIndexTableTest {
   @Test
   void schemaHasRequiredIndexes() {
     // DESIGN_RELAY_REGISTRY.md §4.2 explicitly specifies the first two.
-    // The third (last_published_at) is added so §4.3's needsRepublish
-    // query stays O(log n) once the table grows past a few hundred rows.
     java.util.Set<String> expected = new java.util.HashSet<>();
     expected.add("idx_shared_torrents_added");
     expected.add("idx_shared_torrents_name");
-    expected.add("idx_shared_torrents_last_published_at");
+    expected.add("idx_shared_torrents_recent");
     java.util.Set<String> actual = new java.util.HashSet<>();
     try (java.sql.Connection c =
             java.sql.DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
         java.sql.Statement s = c.createStatement();
         java.sql.ResultSet rs =
             s.executeQuery(
-                "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'shared_torrents'")) {
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name ="
+                    + " 'shared_torrents'")) {
       while (rs.next()) {
         actual.add(rs.getString(1));
       }
@@ -872,40 +960,6 @@ class LocalIndexTableTest {
     table.delete(hexOf(t.infoHash()));
     assertEquals(0, table.size());
     assertTrue(table.get(hexOf(t.infoHash())).isEmpty());
-  }
-
-  @Test
-  void markPublishedSetsTimestamp() {
-    LocalSharedTorrent t = sampleTorrent("Ubuntu 24.04", 1_000_000L);
-    table.upsert(t);
-    assertNull(t.lastPublishedAt());
-    assertNull(table.get(hexOf(t.infoHash())).get().lastPublishedAt());
-
-    table.markPublished(hexOf(t.infoHash()), 1_000_500L);
-    assertEquals(1_000_500L, table.get(hexOf(t.infoHash())).get().lastPublishedAt());
-  }
-
-  @Test
-  void needsRepublishReturnsRowsOlderThanThreshold() {
-    long now = 1_000_000L;
-    LocalSharedTorrent t1 = sampleTorrent("Ubuntu 1", now);
-    LocalSharedTorrent t2 = sampleTorrent("Ubuntu 2", now);
-    LocalSharedTorrent t3 = sampleTorrent("Ubuntu 3", now);
-    table.upsert(t1);
-    table.upsert(t2);
-    table.upsert(t3);
-
-    // Mark t2 as recently published (10 sec ago)
-    table.markPublished(hexOf(t2.infoHash()), now - 10);
-    // Mark t3 as published long ago (1 hour ago)
-    table.markPublished(hexOf(t3.infoHash()), now - 3600);
-
-    // Threshold 60 sec: t1 (never), t3 (3600 ago) qualify; t2 does not
-    List<String> republish = table.needsRepublish(now, 60);
-    assertEquals(2, republish.size());
-    assertTrue(republish.contains(hexOf(t1.infoHash())));
-    assertTrue(republish.contains(hexOf(t3.infoHash())));
-    assertFalse(republish.contains(hexOf(t2.infoHash())));
   }
 
   @Test
@@ -1336,6 +1390,7 @@ class LocalIndexTableTest {
 
       List<LocalSharedTorrent> results = reopened.search("v2_unique_readme", 10);
       assertEquals(1, results.size(), "file-path search must work after v2->v4 migration");
+      assertEquals(results.get(0).infoHashHex(), reopened.recentHashes(null, 1).get(0).hash());
       assertNotNull(results.get(0).matchedFile());
       assertTrue(results.get(0).matchedFile().contains("v2_unique_readme.txt"));
     } finally {
@@ -1445,6 +1500,9 @@ class LocalIndexTableTest {
                 + "added_at INTEGER NOT NULL, "
                 + "last_seen_at INTEGER NOT NULL, "
                 + "last_published_at INTEGER)");
+        s.execute(
+            "CREATE INDEX idx_shared_torrents_last_published_at ON"
+                + " shared_torrents(last_published_at)");
         s.execute(
             "CREATE VIRTUAL TABLE shared_torrents_fts USING fts5("
                 + "name, tags, content='shared_torrents', content_rowid='rowid', "

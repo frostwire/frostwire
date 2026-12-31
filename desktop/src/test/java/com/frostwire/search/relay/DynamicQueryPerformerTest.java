@@ -239,14 +239,6 @@ class DynamicQueryPerformerTest {
     }
 
     @Override
-    public void markPublished(String infoHashHex, long timestamp) {}
-
-    @Override
-    public List<String> needsRepublish(long nowSec, long thresholdSec) {
-      return Collections.emptyList();
-    }
-
-    @Override
     public void updateLastSeen(String infoHashHex, long ts) {}
 
     @Override

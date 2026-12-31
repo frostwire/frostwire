@@ -244,12 +244,6 @@ class PeerRegistrySyncTest {
             return List.of();
           }
 
-          public void markPublished(String hash, long timestamp) {}
-
-          public List<String> needsRepublish(long now, long threshold) {
-            return List.of();
-          }
-
           public void updateLastSeen(String hash, long timestamp) {}
 
           public int size() {

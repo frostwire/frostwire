@@ -13,16 +13,16 @@ import com.frostwire.util.Logger;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 /**
- * Builds an inline index manifest from unpublished {@link LocalIndex} rows and publishes it as a
- * BEP 46 mutable DHT item.
+ * Builds an inline index manifest from public {@link LocalIndex} rows and publishes it as a BEP 46
+ * mutable DHT item.
  *
  * <p>The manifest is a bencoded dictionary (§7.2 of the design doc):
  *
@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>BEP 44 mutable items are capped at ~1000 bytes of bencoded value. The publisher enforces
  * {@link #MAX_MANIFEST_BYTES} and includes as many rows as fit, sorted by most-recently-seen first.
  *
- * <p>Thread-safe: stateless aside from the monotonic sequence counter.
+ * <p>Publication is serialized so only a successful submission advances the refresh time.
  */
 public final class IndexAnnouncementPublisher {
 
@@ -55,13 +55,14 @@ public final class IndexAnnouncementPublisher {
   static final int MAX_MANIFEST_BYTES = 950;
 
   static final int MANIFEST_VERSION = 1;
+  private static final int PAGE_SIZE = 16;
 
   private final LocalIndex index;
   private final IdentityKeys identity;
   private final ShareVisibilityPolicy visibility;
-  private final Set<String> publishedHashes = new LinkedHashSet<>();
-  private boolean published;
-  private final AtomicLong seq = new AtomicLong(Instant.now().getEpochSecond());
+  private final LongSupplier nowSeconds;
+  private byte[] publishedRows;
+  private long publishedAt;
 
   /**
    * Creates a publisher with no visibility policy. Public sharing is opt-in, so without a policy no
@@ -86,6 +87,14 @@ public final class IndexAnnouncementPublisher {
    */
   public IndexAnnouncementPublisher(
       LocalIndex index, IdentityKeys identity, ShareVisibilityPolicy visibility) {
+    this(index, identity, visibility, () -> Instant.now().getEpochSecond());
+  }
+
+  IndexAnnouncementPublisher(
+      LocalIndex index,
+      IdentityKeys identity,
+      ShareVisibilityPolicy visibility,
+      LongSupplier nowSeconds) {
     if (index == null) {
       throw new IllegalArgumentException("index is null");
     }
@@ -95,118 +104,97 @@ public final class IndexAnnouncementPublisher {
     this.index = index;
     this.identity = identity;
     this.visibility = visibility;
+    this.nowSeconds = nowSeconds;
   }
 
   /**
-   * Build and publish the index manifest. Returns the number of rows included in the published
-   * manifest, or 0 if nothing was published (empty index or DHT not available).
+   * Publishes changed rows and refreshes the last advertisement when due. Returns the number of
+   * rows submitted, or zero for a skipped tick or an empty advertisement.
    */
   public synchronized int publishIfNeeded(SessionManager session) {
     if (session == null) {
       return 0;
     }
     try {
-      long now = Instant.now().getEpochSecond();
-      List<String> unpublished =
-          index.needsRepublish(now, RelayConstants.RELAY_REPUBLISH_INTERVAL_SEC);
-      boolean withdrawn = false;
-      for (String hash : publishedHashes) {
-        if (!ShareVisibility.isPubliclyShared(hash, visibility) || !index.contains(hash)) {
-          withdrawn = true;
-          break;
-        }
-      }
-      if (unpublished.isEmpty() && !withdrawn && published) {
+      long now = nowSeconds.getAsLong();
+      Entry manifest = buildManifest(now);
+      Entry rows = manifest.dictionary().get("rows");
+      // Compare only the wire rows, including their order and metadata, never the timestamp.
+      byte[] encoded = rows.bencode();
+      if (Arrays.equals(encoded, publishedRows)
+          && now - publishedAt < RelayConstants.RELAY_REPUBLISH_INTERVAL_SEC) {
         return 0;
       }
 
-      // Gather the rows
-      List<LocalSharedTorrent> rows = new ArrayList<>();
-      Set<String> candidates = new LinkedHashSet<>(unpublished);
-      candidates.addAll(publishedHashes);
-      for (String infoHashHex : candidates) {
-        if (ShareVisibility.isPubliclyShared(infoHashHex, visibility)) {
-          // Every due row is held at once, so without its file list: a manifest never carries it.
-          index.getSummary(infoHashHex).ifPresent(rows::add);
-        }
-      }
-      if (rows.isEmpty() && publishedHashes.isEmpty() && published) {
-        return 0;
-      }
-
-      // Sort by last_seen descending (most recent first)
-      rows.sort((a, b) -> Long.compare(b.lastSeenAt(), a.lastSeenAt()));
-
-      // Build manifest, fitting within MAX_MANIFEST_BYTES
-      Entry manifest = buildManifest(rows);
-      if (manifest == null) {
-        // Replace our last advertisement after the final public share is withdrawn.
-        manifest = buildManifestEntry(java.util.Collections.emptyList());
-      }
-
-      // Publish as BEP 46 mutable item
-      byte[] pubKey = identity.ed25519PubRaw();
-      byte[] privKey = identity.ed25519SecretKeyNaCl();
-      byte[] salt = RelayConstants.BEP46_SALT_INDEX.getBytes(StandardCharsets.US_ASCII);
-      session.dhtPutItem(pubKey, privKey, manifest, salt);
-      published = true;
-
-      // Mark rows as published
-      long pubTime = Instant.now().getEpochSecond();
-      int count = 0;
-      publishedHashes.clear();
-      for (Entry row : manifest.dictionary().get("rows").list()) {
-        String hash = row.dictionary().get("ih").string();
-        publishedHashes.add(hash);
-        index.markPublished(hash, pubTime);
-        count++;
-      }
-
-      LOG.info("Published index manifest with " + count + " row(s), seq=" + seq.get());
+      int count = rows.list().size();
+      session.dhtPutItem(
+          identity.ed25519PubRaw(),
+          identity.ed25519SecretKeyNaCl(),
+          manifest,
+          RelayConstants.BEP46_SALT_INDEX.getBytes(StandardCharsets.US_ASCII));
+      publishedRows = encoded;
+      publishedAt = now;
+      LOG.info("Published index manifest with " + count + " row(s)");
       return count;
-    } catch (Throwable t) {
-      LOG.warn("Failed to publish index manifest", t);
+    } catch (Throwable e) {
+      LOG.warn("Failed to publish index manifest", e);
       return 0;
     }
   }
 
-  /**
-   * Build the bencoded manifest entry, truncating rows to fit within {@link #MAX_MANIFEST_BYTES}.
-   */
-  Entry buildManifest(List<LocalSharedTorrent> rows) {
-    if (rows == null || rows.isEmpty()) {
-      return null;
-    }
+  Entry buildManifest(long now) {
+    List<Entry> rows = new ArrayList<>();
+    // An empty item clears a previous process's advertisement or withdraws the final share.
+    Entry empty = buildManifestEntry(rows, now);
+    if (visibility == null) return empty;
+    ShareVisibilityPolicy.Catalog shared = visibility.publiclySharedHashes();
+    if (shared.hashes() != null && shared.hashes().isEmpty()) return empty;
 
-    // Grow only the bounded manifest prefix, not repeated full-catalog encodings.
-    List<LocalSharedTorrent> included = new ArrayList<>();
-    Entry last = null;
-    for (LocalSharedTorrent row : rows) {
-      if (row == null || !ShareVisibility.isPubliclyShared(row.infoHashHex(), visibility)) {
-        continue;
-      }
-      included.add(row);
-      Entry entry = buildManifestEntry(included);
-      byte[] bencoded = entry.bencode();
-      if (bencoded.length > MAX_MANIFEST_BYTES) {
-        break;
-      }
-      last = entry;
-    }
-    return last;
+    collectRows(shared, rows, empty.bencode().length);
+    // Consent or seeding state may have changed during the index reads.
+    rows.removeIf(
+        row ->
+            !ShareVisibility.isPubliclyShared(
+                row.dictionary().get("ih").string(), shared.recheck()));
+    return rows.isEmpty() ? empty : buildManifestEntry(rows, now);
   }
 
-  private Entry buildManifestEntry(List<LocalSharedTorrent> rows) {
-    List<Entry> rowEntries = new ArrayList<>(rows.size());
-    for (LocalSharedTorrent t : rows) {
-      Map<String, Object> rowMap = new TreeMap<>();
-      rowMap.put("fc", new Entry((long) t.fileCount()));
-      rowMap.put("ih", new Entry(t.infoHashHex()));
-      rowMap.put("n", new Entry(t.name()));
-      rowMap.put("s", new Entry(t.sizeBytes()));
-      rowEntries.add(Entry.fromMap(rowMap));
-    }
+  private void collectRows(ShareVisibilityPolicy.Catalog shared, List<Entry> rows, int bytes) {
+    // A handful of seeds may be very old or absent. Seek those keys directly.
+    Set<String> hashes = shared.hashes();
+    String[] only =
+        hashes != null && hashes.size() <= PAGE_SIZE
+            ? hashes.toArray(new String[0])
+            : new String[0];
+    LocalIndex.RecentHash after = null;
+    List<LocalIndex.RecentHash> page;
+    do {
+      page = index.recentHashes(after, PAGE_SIZE, only);
+      for (LocalIndex.RecentHash key : page) {
+        after = key;
+        if (!shared.contains(key.hash())) continue;
+        LocalSharedTorrent torrent = index.getSummary(key.hash()).orElse(null);
+        if (torrent == null) continue;
+        Entry row = buildRow(torrent);
+        // A bencoded list has fixed delimiters and no length prefix.
+        bytes += row.bencode().length;
+        if (bytes > MAX_MANIFEST_BYTES) return;
+        rows.add(row);
+        if (hashes != null && rows.size() == hashes.size()) return;
+      }
+    } while (page.size() == PAGE_SIZE);
+  }
 
+  private static Entry buildRow(LocalSharedTorrent torrent) {
+    Map<String, Object> row = new TreeMap<>();
+    row.put("fc", new Entry((long) torrent.fileCount()));
+    row.put("ih", new Entry(torrent.infoHashHex()));
+    row.put("n", new Entry(torrent.name()));
+    row.put("s", new Entry(torrent.sizeBytes()));
+    return Entry.fromMap(row);
+  }
+
+  private Entry buildManifestEntry(List<Entry> rows, long now) {
     Map<String, Object> map = new TreeMap<>();
     map.put(
         "pub",
@@ -214,8 +202,8 @@ public final class IndexAnnouncementPublisher {
             java.util.Base64.getEncoder()
                 .withoutPadding()
                 .encodeToString(identity.ed25519PubRaw())));
-    map.put("rows", Entry.fromList(rowEntries));
-    map.put("ts", new Entry(Instant.now().getEpochSecond()));
+    map.put("rows", Entry.fromList(rows));
+    map.put("ts", new Entry(now));
     map.put("v", new Entry((long) MANIFEST_VERSION));
     return Entry.fromMap(map);
   }

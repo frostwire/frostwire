@@ -287,14 +287,6 @@ class SearchRelayAppTest {
     }
 
     @Override
-    public void markPublished(String infoHashHex, long timestamp) {}
-
-    @Override
-    public List<String> needsRepublish(long nowSec, long thresholdSec) {
-      return new ArrayList<>();
-    }
-
-    @Override
     public void updateLastSeen(String infoHashHex, long ts) {}
 
     @Override

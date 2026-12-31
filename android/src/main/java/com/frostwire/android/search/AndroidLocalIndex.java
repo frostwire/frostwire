@@ -166,12 +166,12 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
   private static final String CREATE_INDEX_NAME_SQL =
       "CREATE INDEX IF NOT EXISTS idx_" + TABLE + "_name ON " + TABLE + " (name)";
 
-  private static final String CREATE_INDEX_LAST_PUBLISHED_SQL =
+  private static final String CREATE_INDEX_RECENT_SQL =
       "CREATE INDEX IF NOT EXISTS idx_"
           + TABLE
-          + "_last_published_at ON "
+          + "_recent ON "
           + TABLE
-          + " (last_published_at)";
+          + " (last_seen_at, info_hash)";
 
   private static final String[] SELECT_COLUMNS = {
     "info_hash",
@@ -217,6 +217,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     this.open = true;
     this.fts5Available = checkFts5Available();
     synchronized (db) {
+      db.execSQL(CREATE_INDEX_RECENT_SQL);
       repairMissingTriggers();
       repairOrphanFileRows();
     }
@@ -565,38 +566,39 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
   }
 
   @Override
-  public void markPublished(String infoHashHex, long timestamp) {
+  public List<RecentHash> recentHashes(RecentHash after, int limit, String... only) {
     ensureOpen();
-    ContentValues cv = new ContentValues(1);
-    cv.put("last_published_at", timestamp);
-    synchronized (db) {
-      db.update(TABLE, cv, "info_hash = ?", new String[] {normalizeHex(infoHashHex)});
+    List<RecentHash> page = new ArrayList<>();
+    if (limit <= 0) return page;
+    String where =
+        only.length == 0
+            ? "1"
+            : "info_hash IN ("
+                + String.join(",", java.util.Collections.nCopies(only.length, "?"))
+                + ")";
+    List<String> args = new ArrayList<>(java.util.Arrays.asList(only));
+    if (after != null) {
+      where += " AND (last_seen_at, info_hash) < (?, ?)";
+      args.add(Long.toString(after.lastSeenAt()));
+      args.add(after.hash());
     }
-  }
-
-  @Override
-  public List<String> needsRepublish(long nowSec, long thresholdSec) {
-    ensureOpen();
-    long cutoff = nowSec - thresholdSec;
-    List<String> out = new ArrayList<>();
     synchronized (db) {
       try (Cursor c =
           db.query(
               TABLE,
-              new String[] {"info_hash"},
-              "last_published_at IS NULL OR last_published_at < ?",
-              new String[] {String.valueOf(cutoff)},
+              new String[] {"last_seen_at", "info_hash"},
+              where,
+              args.toArray(new String[0]),
               null,
               null,
-              null)) {
+              "last_seen_at DESC, info_hash DESC",
+              Integer.toString(limit))) {
         while (c.moveToNext()) {
-          out.add(c.getString(0));
+          page.add(new RecentHash(c.getLong(0), c.getString(1)));
         }
-      } catch (Throwable e) {
-        LOG.warn("needsRepublish failed", e);
       }
     }
-    return out;
+    return page;
   }
 
   @Override
@@ -980,7 +982,6 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
       db.execSQL(CREATE_INDEX_FILES_TORRENT_SQL);
       db.execSQL(CREATE_INDEX_ADDED_SQL);
       db.execSQL(CREATE_INDEX_NAME_SQL);
-      db.execSQL(CREATE_INDEX_LAST_PUBLISHED_SQL);
       try {
         db.execSQL(CREATE_FTS_SQL);
         db.execSQL(CREATE_TRIGGER_AI_SQL);

@@ -79,23 +79,17 @@ public interface LocalIndex {
    */
   List<LocalSharedTorrent> search(String query, int limit);
 
-  /**
-   * Records that the torrent's announcement was published to the DHT.
-   *
-   * @param infoHashHex info hash in hex
-   * @param timestamp publication time, in Unix seconds
-   */
-  void markPublished(String infoHashHex, long timestamp);
+  /** Position in the catalog, ordered by descending last-seen time and then descending hash. */
+  record RecentHash(long lastSeenAt, String hash) {}
 
   /**
-   * Returns the info hashes whose announcement is due: never published, or last published more than
-   * {@code thresholdSec} before {@code nowSec}.
-   *
-   * @param nowSec current time in Unix seconds
-   * @param thresholdSec maximum age of an announcement in seconds
-   * @return hex info hashes; possibly empty
+   * Returns at most {@code limit} keys strictly after {@code after}, or the newest keys when it is
+   * null. When {@code only} is nonempty, databases may skip other hashes before applying the limit.
+   * Indexes without a public catalog return an empty page.
    */
-  List<String> needsRepublish(long nowSec, long thresholdSec);
+  default List<RecentHash> recentHashes(RecentHash after, int limit, String... only) {
+    return Collections.emptyList();
+  }
 
   /**
    * Sets the time at which the torrent was last seen locally, which orders {@link #listAll()}.

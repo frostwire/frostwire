@@ -208,7 +208,7 @@ Done:
 - `LocalSharedTorrent` in `common/`.
 - `LocalIndexTable` in `desktop/`.
 - JUnit coverage for schema, CRUD, FTS5 search, injection-safe query sanitation, required indexes,
-  reopen persistence, and republish cutoff queries.
+  reopen persistence, and paging by most recently seen torrent.
 
 The local index stores one row per infohash:
 
@@ -229,11 +229,15 @@ CREATE TABLE shared_torrents (
 );
 CREATE INDEX idx_shared_torrents_added ON shared_torrents(added_at);
 CREATE INDEX idx_shared_torrents_name ON shared_torrents(name);
-CREATE INDEX idx_shared_torrents_last_published_at ON shared_torrents(last_published_at);
+CREATE INDEX idx_shared_torrents_recent ON shared_torrents(last_seen_at, info_hash);
 CREATE VIRTUAL TABLE shared_torrents_fts USING fts5(
     name, tags, content='shared_torrents', content_rowid='rowid'
 );
 ```
+
+Desktop and Android create the recent index on open if it is missing. Existing databases keep
+`last_published_at` and its index. The publisher tracks the last successful manifest in memory
+and ignores the old timestamps.
 
 ### 4.2 Next implementation
 
@@ -244,8 +248,7 @@ public interface LocalIndex {
     void upsert(LocalSharedTorrent torrent);
     Optional<LocalSharedTorrent> get(String infoHashHex);
     List<LocalSharedTorrent> search(String query, int maxResults);
-    List<String> needsRepublish(long nowSec, long thresholdSec);
-    void markPublished(String infoHashHex, long timestampSec);
+    List<RecentHash> recentHashes(RecentHash after, int limit, String... only);
 }
 ```
 

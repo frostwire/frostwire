@@ -25,10 +25,7 @@ public final class RelayConstants {
    */
   public static final int IDENTITY_REPUBLISH_INTERVAL_SEC = 5 * 60;
 
-  /**
-   * Seconds (5 minutes) after which a local index row is announced to the DHT again; see {@link
-   * LocalIndex#needsRepublish}.
-   */
+  /** Seconds between refreshes of an unchanged shared index manifest on the DHT. */
   public static final int RELAY_REPUBLISH_INTERVAL_SEC = 5 * 60;
 
   /**

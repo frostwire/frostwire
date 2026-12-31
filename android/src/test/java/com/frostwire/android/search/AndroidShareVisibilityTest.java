@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import android.app.Application;
+import com.frostwire.android.gui.transfers.TransferManager;
 import com.frostwire.android.gui.transfers.UIBittorrentDownload;
 import com.frostwire.search.relay.ShareVisibilityPolicy;
 import com.frostwire.transfers.BittorrentDownload;
@@ -311,6 +312,26 @@ public class AndroidShareVisibilityTest {
 
     boolean live() {
       return AndroidShareVisibility.isLiveTransfer("abcd", null, hash -> ui);
+    }
+  }
+
+  @Test
+  public void catalogRechecksHybridSeedWithoutAnotherSnapshot() {
+    LiveRow row = new LiveRow();
+    when(row.download.getState()).thenReturn(TransferState.SEEDING);
+    when(row.download.getV1InfoHash()).thenReturn("ABCD");
+    when(row.ui.getInfoHash()).thenReturn("native");
+    TransferManager manager = mock(TransferManager.class);
+    when(manager.getTransfers()).thenReturn(List.of(row.ui));
+    when(manager.getBittorrentDownload("native")).thenReturn(row.ui).thenReturn(null);
+    try (var singleton = org.mockito.Mockito.mockStatic(TransferManager.class)) {
+      singleton.when(TransferManager::instance).thenReturn(manager);
+      var scan =
+          AndroidShareVisibility.catalogPolicy(() -> true, () -> true).publiclySharedHashes();
+      assertEquals(java.util.Set.of("abcd"), scan.hashes());
+      assertTrue(scan.recheck().isVisible("abcd"));
+      assertFalse(scan.recheck().isVisible("abcd"));
+      org.mockito.Mockito.verify(manager).getTransfers();
     }
   }
 

@@ -84,9 +84,8 @@ public class AndroidLocalIndexLifecycleTest {
     assertThrows(IllegalStateException.class, () -> index.search("closed", 5));
     assertThrows(IllegalStateException.class, () -> index.size());
     assertThrows(IllegalStateException.class, () -> index.listAll());
-    assertThrows(IllegalStateException.class, () -> index.markPublished(t.infoHashHex(), 1));
     assertThrows(IllegalStateException.class, () -> index.updateLastSeen(t.infoHashHex(), 1));
-    assertThrows(IllegalStateException.class, () -> index.needsRepublish(100, 10));
+    assertThrows(IllegalStateException.class, () -> index.recentHashes(null, 10));
   }
 
   @Test
@@ -194,7 +193,6 @@ public class AndroidLocalIndexLifecycleTest {
     index.upsert(t);
     index.delete("ffffffffffffffffffffffffffffffffffffffff");
     index.updateLastSeen("ffffffffffffffffffffffffffffffffffffffff", 99);
-    index.markPublished("ffffffffffffffffffffffffffffffffffffffff", 99);
     assertEquals(1, index.size());
     assertEquals(2, index.get(t.infoHashHex()).get().lastSeenAt());
   }

@@ -11,13 +11,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.frostwire.jlibtorrent.Entry;
 import com.frostwire.jlibtorrent.SessionManager;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class IndexAnnouncementPublisherTest {
 
@@ -30,27 +36,16 @@ class IndexAnnouncementPublisherTest {
   }
 
   @Test
-  void buildManifestReturnsNullForEmptyRows() throws Exception {
-    IdentityKeys keys = IdentityKeys.generate();
-    InMemoryLocalIndex index = new InMemoryLocalIndex();
-    IndexAnnouncementPublisher pub = new IndexAnnouncementPublisher(index, keys);
-
-    assertNull(pub.buildManifest(null));
-    assertNull(pub.buildManifest(Collections.emptyList()));
-  }
-
-  @Test
   void buildManifestProducesValidBencode() throws Exception {
     IdentityKeys keys = IdentityKeys.generate();
     InMemoryLocalIndex index = new InMemoryLocalIndex();
     IndexAnnouncementPublisher pub =
         new IndexAnnouncementPublisher(index, keys, ShareVisibilityPolicy.INCLUDE_ALL);
 
-    List<LocalSharedTorrent> rows = new ArrayList<>();
-    rows.add(torrent("ubuntu-24.04.iso", 5_000_000_000L, 1));
-    rows.add(torrent("debian-12.iso", 3_000_000_000L, 1));
+    index.upsert(torrent("ubuntu-24.04.iso", 5_000_000_000L, 1));
+    index.upsert(torrent("debian-12.iso", 3_000_000_000L, 1));
 
-    Entry manifest = pub.buildManifest(rows);
+    Entry manifest = pub.buildManifest(1234567890L);
     assertNotNull(manifest, "Manifest must not be null for non-empty rows");
 
     byte[] bencoded = manifest.bencode();
@@ -84,16 +79,15 @@ class IndexAnnouncementPublisherTest {
         new IndexAnnouncementPublisher(index, keys, ShareVisibilityPolicy.INCLUDE_ALL);
 
     // Add many rows with long names to exceed the size limit
-    List<LocalSharedTorrent> rows = new ArrayList<>();
     for (int i = 0; i < 50; i++) {
-      rows.add(
+      index.upsert(
           torrent(
               "very-long-torrent-name-that-takes-space-" + i + "-extra-padding-to-fill-bytes",
               1_000_000L * i,
               1 + i));
     }
 
-    Entry manifest = pub.buildManifest(rows);
+    Entry manifest = pub.buildManifest(1234567890L);
     assertNotNull(manifest, "Manifest must not be null even with truncation");
 
     byte[] bencoded = manifest.bencode();
@@ -119,37 +113,27 @@ class IndexAnnouncementPublisherTest {
   }
 
   @Test
-  void publishIfNeededReturnsZeroWhenNothingNeedsRepublish() throws Exception {
-    IdentityKeys keys = IdentityKeys.generate();
-    // Empty index
-    InMemoryLocalIndex index = new InMemoryLocalIndex();
-    IndexAnnouncementPublisher pub = new IndexAnnouncementPublisher(index, keys);
-
-    assertEquals(0, pub.publishIfNeeded(null));
-  }
-
-  @Test
   void manifestRequiresCurrentExplicitPublicVisibility() throws Exception {
     IdentityKeys keys = IdentityKeys.generate();
     InMemoryLocalIndex index = new InMemoryLocalIndex();
     LocalSharedTorrent publicRow = torrent("public", 100, 1);
     LocalSharedTorrent hiddenRow = torrent("hidden", 100, 1);
-    List<LocalSharedTorrent> rows = List.of(publicRow, hiddenRow);
-    assertNull(new IndexAnnouncementPublisher(index, keys).buildManifest(rows));
-    java.util.Set<String> visible = new java.util.HashSet<>();
+    index.upsert(publicRow);
+    index.upsert(hiddenRow);
+    Entry empty = new IndexAnnouncementPublisher(index, keys).buildManifest(1234567890L);
+    assertTrue(empty.dictionary().get("rows").list().isEmpty());
+    Set<String> visible = new HashSet<>();
     visible.add(publicRow.infoHashHex());
     IndexAnnouncementPublisher publisher =
         new IndexAnnouncementPublisher(index, keys, visible::contains);
-    Entry manifest = publisher.buildManifest(rows);
+    Entry manifest = publisher.buildManifest(1234567890L);
     assertEquals(1, manifest.dictionary().get("rows").list().size());
     assertEquals(
         publicRow.infoHashHex(),
         manifest.dictionary().get("rows").list().get(0).dictionary().get("ih").string());
     visible.clear();
-    assertNull(publisher.buildManifest(rows), "withdrawn rows must disappear without restart");
+    assertTrue(publisher.buildManifest(1234567890L).dictionary().get("rows").list().isEmpty());
   }
-
-  // --- helpers ---
 
   @Test
   void publicationReplacesWithdrawnSharesAndClearsPreviousProcessAdvertisement() throws Exception {
@@ -157,7 +141,7 @@ class IndexAnnouncementPublisherTest {
     InMemoryLocalIndex index = new InMemoryLocalIndex();
     LocalSharedTorrent row = torrent("public", 100, 1);
     index.upsert(row);
-    java.util.Set<String> visible = new java.util.HashSet<>();
+    Set<String> visible = new HashSet<>();
     visible.add(row.infoHashHex());
     IndexAnnouncementPublisher publisher =
         new IndexAnnouncementPublisher(index, keys, visible::contains);
@@ -178,12 +162,90 @@ class IndexAnnouncementPublisherTest {
     assertEquals(3, session.puts, "unchanged empty state need not republish every tick");
   }
 
+  @Test
+  void publishesOnlyChangedOrDueRowsAndRetriesFailedPuts(@TempDir Path dir) throws Exception {
+    try (LocalIndexTable index = LocalIndexTable.open(dir.resolve("catalog.db").toFile())) {
+      AtomicLong now = new AtomicLong(1_800_000_000L);
+      LocalSharedTorrent first =
+          torrent("first", 100, 1).toBuilder().addedAt(1).lastSeenAt(1).build();
+      LocalSharedTorrent newer =
+          torrent("newer", 200, 2).toBuilder().addedAt(2).lastSeenAt(2).build();
+      index.upsert(first);
+      Set<String> hidden = new HashSet<>();
+      IndexAnnouncementPublisher publisher =
+          new IndexAnnouncementPublisher(
+              index, IdentityKeys.generate(0), hash -> !hidden.contains(hash), now::get);
+      RecordingSession session = new RecordingSession();
+      assertEquals(1, publisher.publishIfNeeded(session));
+      now.addAndGet(RelayConstants.RELAY_REPUBLISH_INTERVAL_SEC - 1);
+      assertEquals(0, publisher.publishIfNeeded(session));
+      assertEquals(1, session.puts);
+      now.incrementAndGet();
+      assertEquals(1, publisher.publishIfNeeded(session));
+      assertEquals(2, session.puts);
+
+      index.upsert(newer);
+      session.failure = new IllegalStateException("put failed");
+      assertEquals(0, publisher.publishIfNeeded(session));
+      session.failure = null;
+      assertEquals(2, publisher.publishIfNeeded(session));
+      assertEquals("newer", session.firstName());
+
+      index.upsert(newer.toBuilder().name("renamed").build());
+      assertEquals(2, publisher.publishIfNeeded(session));
+      assertEquals("renamed", session.firstName());
+      hidden.add(newer.infoHashHex());
+      assertEquals(1, publisher.publishIfNeeded(session));
+      assertEquals("first", session.firstName());
+      hidden.clear();
+      assertEquals(2, publisher.publishIfNeeded(session));
+      index.delete(newer.infoHashHex());
+      session.failure = new CancellationException("stopped");
+      assertEquals(0, publisher.publishIfNeeded(session));
+      session.failure = null;
+      assertEquals(1, publisher.publishIfNeeded(session));
+      assertEquals("first", session.firstName());
+    }
+  }
+
+  @Test
+  void skipsHiddenPagesWithoutReadingTheirSummaries() throws Exception {
+    InMemoryLocalIndex index = new InMemoryLocalIndex();
+    for (int i = 0; i < 40; i++) {
+      index.upsert(torrent("hidden " + i, 1, 1));
+    }
+    LocalSharedTorrent visible = torrent("visible", 1, 1);
+    index.upsert(visible);
+    Set<String> live = new HashSet<>(Set.of(visible.infoHashHex()));
+    ShareVisibilityPolicy policy =
+        ShareVisibilityPolicy.catalog(
+            live::contains,
+            () -> new ShareVisibilityPolicy.Catalog(Set.of(visible.infoHashHex()), live::contains));
+    IndexAnnouncementPublisher publisher =
+        new IndexAnnouncementPublisher(index, IdentityKeys.generate(0), policy);
+    RecordingSession session = new RecordingSession();
+    assertEquals(1, publisher.publishIfNeeded(session));
+    assertEquals("visible", session.firstName());
+    assertEquals(1, index.reads);
+
+    live.clear(); // The snapshot still contains the seed, but the final check must reject it.
+    assertEquals(0, publisher.publishIfNeeded(session));
+    assertEquals(2, session.puts);
+    assertTrue(session.manifest.dictionary().get("rows").list().isEmpty());
+  }
+
   private static final class RecordingSession extends SessionManager {
     Entry manifest;
     int puts;
+    RuntimeException failure;
+
+    String firstName() {
+      return manifest.dictionary().get("rows").list().get(0).dictionary().get("n").string();
+    }
 
     @Override
     public void dhtPutItem(byte[] publicKey, byte[] privateKey, Entry entry, byte[] salt) {
+      if (failure != null) throw failure;
       manifest = entry;
       puts++;
     }
@@ -217,6 +279,7 @@ class IndexAnnouncementPublisherTest {
 
   private static final class InMemoryLocalIndex implements LocalIndex {
     private final List<LocalSharedTorrent> rows = new ArrayList<>();
+    int reads;
 
     @Override
     public void upsert(LocalSharedTorrent torrent) {
@@ -231,6 +294,7 @@ class IndexAnnouncementPublisherTest {
 
     @Override
     public Optional<LocalSharedTorrent> get(String infoHashHex) {
+      reads++;
       for (LocalSharedTorrent r : rows) {
         if (r.infoHashHex().equalsIgnoreCase(infoHashHex)) {
           return Optional.of(r);
@@ -245,15 +309,17 @@ class IndexAnnouncementPublisherTest {
     }
 
     @Override
-    public void markPublished(String infoHashHex, long timestamp) {}
-
-    @Override
-    public List<String> needsRepublish(long nowSec, long thresholdSec) {
-      List<String> out = new ArrayList<>();
-      for (LocalSharedTorrent r : rows) {
-        out.add(r.infoHashHex());
+    public List<RecentHash> recentHashes(RecentHash after, int limit, String... only) {
+      List<RecentHash> page = new ArrayList<>();
+      for (LocalSharedTorrent row : rows) {
+        if (after != null) {
+          if (row.infoHashHex().equals(after.hash())) after = null;
+        } else {
+          page.add(new RecentHash(row.lastSeenAt(), row.infoHashHex()));
+          if (page.size() == limit) break;
+        }
       }
-      return out;
+      return page;
     }
 
     @Override

@@ -22,6 +22,7 @@ import com.frostwire.transfers.TransferState;
 import java.security.Signature;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -42,6 +43,7 @@ class BtTransferCatalogPublicationTest {
     fixture.catalog.set(true);
     assertEquals(1, publisher.publishIfNeeded(session));
     assertEquals(fixture.row.infoHashHex(), session.rows().get(0).dictionary().get("ih").string());
+    assertEquals(0, fixture.lookups, "the final check must not search the transfer table again");
     fixture.catalog.set(false);
     assertEquals(0, publisher.publishIfNeeded(session));
     assertEquals(3, session.manifests.size(), "opt-out replaces the prior nonempty manifest");
@@ -122,6 +124,7 @@ class BtTransferCatalogPublicationTest {
   }
 
   private static final class Fixture {
+    int lookups;
     final AtomicBoolean enabled = new AtomicBoolean(true);
     final AtomicBoolean catalog = new AtomicBoolean(true);
     final AtomicReference<TransferStatus> transfer = new AtomicReference<>(seed());
@@ -151,7 +154,12 @@ class BtTransferCatalogPublicationTest {
           new BtTransferShareVisibility(
               enabled::get,
               catalog::get,
-              value -> row.infoHashHex().equals(value) ? transfer.get() : null);
+              value -> {
+                lookups++;
+                return row.infoHashHex().equals(value) ? transfer.get() : null;
+              },
+              () -> Map.of(row.infoHashHex(), transfer),
+              AtomicReference::get);
     }
 
     IndexAnnouncementPublisher publisher() {
@@ -175,7 +183,6 @@ class BtTransferCatalogPublicationTest {
 
   private static final class MemoryIndex implements LocalIndex {
     LocalSharedTorrent row;
-    long publishedAt;
 
     @Override
     public void upsert(LocalSharedTorrent value) {
@@ -198,15 +205,10 @@ class BtTransferCatalogPublicationTest {
     }
 
     @Override
-    public void markPublished(String hash, long timestamp) {
-      publishedAt = timestamp;
-    }
-
-    @Override
-    public List<String> needsRepublish(long now, long threshold) {
-      return row != null && (publishedAt == 0 || now - publishedAt >= threshold)
-          ? List.of(row.infoHashHex())
-          : List.of();
+    public List<RecentHash> recentHashes(RecentHash after, int limit, String... only) {
+      return row == null || after != null
+          ? List.of()
+          : List.of(new RecentHash(row.lastSeenAt(), row.infoHashHex()));
     }
 
     @Override

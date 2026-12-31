@@ -16,8 +16,10 @@ import com.frostwire.search.relay.ShareVisibilityPolicy;
 import com.frostwire.transfers.BittorrentDownload;
 import com.frostwire.transfers.Transfer;
 import com.frostwire.transfers.TransferState;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -53,16 +55,46 @@ public final class AndroidShareVisibility implements ShareVisibilityPolicy {
   /** Catalog browsing requires separate consent and a currently seeding transfer. */
   public static ShareVisibilityPolicy catalogPolicy(
       BooleanSupplier participating, BooleanSupplier publicCatalog) {
-    return catalogPolicy(
-        participating,
-        publicCatalog,
-        hash ->
-            liveDownload(
-                hash,
-                null,
-                TransferManager.instance()::getBittorrentDownload,
-                TransferManager.instance()::getTransfers),
-        BTDownload::getState);
+    ShareVisibilityPolicy single =
+        catalogPolicy(
+            participating,
+            publicCatalog,
+            hash ->
+                liveDownload(
+                    hash,
+                    null,
+                    TransferManager.instance()::getBittorrentDownload,
+                    TransferManager.instance()::getTransfers),
+            BTDownload::getState);
+    return ShareVisibilityPolicy.catalog(
+        single,
+        () -> {
+          if (!participating.getAsBoolean() || !publicCatalog.getAsBoolean())
+            return new Catalog(Set.of(), single);
+          var seeds = new HashMap<String, UIBittorrentDownload>();
+          for (Transfer transfer : TransferManager.instance().getTransfers()) {
+            BTDownload download = liveDownload(transfer, null);
+            if (!isSeed(download, BTDownload::getState)) continue;
+            String hash = download.getV1InfoHash();
+            if (hash != null)
+              seeds.put(hash.toLowerCase(Locale.ROOT), (UIBittorrentDownload) transfer);
+          }
+          ShareVisibilityPolicy recheck =
+              catalogPolicy(
+                  participating,
+                  publicCatalog,
+                  hash -> registeredDownload(seeds.get(hash)),
+                  BTDownload::getState);
+          return new Catalog(seeds.keySet(), recheck);
+        });
+  }
+
+  private static BTDownload registeredDownload(UIBittorrentDownload ui) {
+    BTDownload download = liveDownload(ui, null);
+    return download != null
+            && TransferManager.instance().getBittorrentDownload(ui.getInfoHash()) == ui
+        ? download
+        : null;
   }
 
   /** Inject the live lookup and state read without requiring JNI in policy tests. */
@@ -73,10 +105,11 @@ public final class AndroidShareVisibility implements ShareVisibilityPolicy {
       Function<T, TransferState> stateOf) {
     return new AndroidShareVisibility(
         () -> participating.getAsBoolean() && publicCatalog.getAsBoolean(),
-        hash -> {
-          T transfer = liveTransfer.apply(hash);
-          return transfer != null && stateOf.apply(transfer) == TransferState.SEEDING;
-        });
+        hash -> isSeed(liveTransfer.apply(hash), stateOf));
+  }
+
+  private static <T> boolean isSeed(T transfer, Function<T, TransferState> stateOf) {
+    return transfer != null && stateOf.apply(transfer) == TransferState.SEEDING;
   }
 
   @Override
@@ -118,6 +151,11 @@ public final class AndroidShareVisibility implements ShareVisibilityPolicy {
       Function<String, BittorrentDownload> lookup,
       Supplier<? extends List<? extends Transfer>> transfers) {
     BittorrentDownload transfer = resolve(hash, lookup, transfers.get());
+    BTDownload download = liveDownload(transfer, expected);
+    return download != null && resolve(hash, lookup, transfers.get()) == transfer ? download : null;
+  }
+
+  private static BTDownload liveDownload(Transfer transfer, BTDownload expected) {
     if (!(transfer instanceof UIBittorrentDownload)) {
       return null;
     }
@@ -143,7 +181,6 @@ public final class AndroidShareVisibility implements ShareVisibilityPolicy {
             && !ui.isSharingPaused()
             && !download.wasPaused()
             && !download.isPaused()
-            && resolve(hash, lookup, transfers.get()) == ui
         ? download
         : null;
   }

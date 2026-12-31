@@ -47,7 +47,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * );
  * CREATE INDEX idx_shared_torrents_added          ON shared_torrents(added_at);
  * CREATE INDEX idx_shared_torrents_name           ON shared_torrents(name);
- * CREATE INDEX idx_shared_torrents_last_published ON shared_torrents(last_published_at);
+ * CREATE INDEX idx_shared_torrents_recent ON shared_torrents(last_seen_at, info_hash);
  * </pre>
  *
  * plus a contentless FTS5 mirror ({@code shared_torrents_fts}) kept in sync by triggers on
@@ -211,12 +211,12 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
   private static final String CREATE_INDEX_NAME_SQL =
       "CREATE INDEX IF NOT EXISTS idx_" + TABLE + "_name ON " + TABLE + " (name)";
 
-  private static final String CREATE_INDEX_LAST_PUBLISHED_SQL =
+  private static final String CREATE_INDEX_RECENT_SQL =
       "CREATE INDEX IF NOT EXISTS idx_"
           + TABLE
-          + "_last_published_at ON "
+          + "_recent ON "
           + TABLE
-          + " (last_published_at)";
+          + " (last_seen_at, info_hash)";
 
   /** Number of indexed torrents and total bytes of their stored files_json values. */
   public record IndexTotals(long torrents, long filesJsonBytes) {}
@@ -874,58 +874,40 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
     return matches;
   }
 
-  /**
-   * Records that the torrent was (re)announced to the network, by setting its {@code
-   * last_published_at}. Database errors are logged, not thrown.
-   *
-   * @param infoHashHex the info hash in hex, case-insensitive
-   * @param timestamp the publication time, in seconds, the same unit {@link #needsRepublish(long,
-   *     long)} compares against
-   */
-  public void markPublished(String infoHashHex, long timestamp) {
+  @Override
+  public List<RecentHash> recentHashes(RecentHash after, int limit, String... only) {
     ensureOpen();
-    synchronized (connection) {
-      try (PreparedStatement ps =
-          connection.prepareStatement(
-              "UPDATE " + TABLE + " SET last_published_at = ? WHERE info_hash = ?")) {
-        ps.setLong(1, timestamp);
-        ps.setString(2, normalizeHex(infoHashHex));
-        ps.executeUpdate();
-      } catch (SQLException e) {
-        LOG.warn("markPublished failed for " + infoHashHex, e);
-      }
-    }
-  }
-
-  /**
-   * Returns the info hashes whose announcement is due: never published, or last published before
-   * {@code nowSec - thresholdSec}.
-   *
-   * @param nowSec the current time in seconds
-   * @param thresholdSec the maximum age in seconds of an announcement before it must be repeated
-   * @return the info hashes as stored (lower-case hex); empty on a database error
-   */
-  public List<String> needsRepublish(long nowSec, long thresholdSec) {
-    ensureOpen();
+    if (limit <= 0) return List.of();
     String sql =
-        "SELECT info_hash FROM "
+        "SELECT last_seen_at, info_hash FROM "
             + TABLE
-            + " WHERE last_published_at IS NULL OR last_published_at < ?";
-    long cutoff = nowSec - thresholdSec;
-    List<String> out = new ArrayList<>();
+            + (only.length == 0
+                ? " WHERE 1"
+                : " WHERE info_hash IN ("
+                    + String.join(",", java.util.Collections.nCopies(only.length, "?"))
+                    + ")")
+            + (after == null ? "" : " AND (last_seen_at, info_hash) < (?, ?)")
+            + " ORDER BY last_seen_at DESC, info_hash DESC LIMIT ?";
+    List<RecentHash> page = new ArrayList<>();
     synchronized (connection) {
       try (PreparedStatement ps = connection.prepareStatement(sql)) {
-        ps.setLong(1, cutoff);
+        int param = 1;
+        for (String hash : only) ps.setString(param++, hash);
+        if (after != null) {
+          ps.setLong(param++, after.lastSeenAt());
+          ps.setString(param++, after.hash());
+        }
+        ps.setInt(param, limit);
         try (ResultSet rs = ps.executeQuery()) {
           while (rs.next()) {
-            out.add(rs.getString(1));
+            page.add(new RecentHash(rs.getLong(1), rs.getString(2)));
           }
         }
       } catch (SQLException e) {
-        LOG.warn("needsRepublish failed", e);
+        throw new IllegalStateException("Reading recent torrent hashes failed", e);
       }
     }
-    return out;
+    return page;
   }
 
   /**
@@ -1043,7 +1025,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
       s.execute(CREATE_INDEX_FILES_TORRENT_SQL);
       s.execute(CREATE_INDEX_ADDED_SQL);
       s.execute(CREATE_INDEX_NAME_SQL);
-      s.execute(CREATE_INDEX_LAST_PUBLISHED_SQL);
+      s.execute(CREATE_INDEX_RECENT_SQL);
       migrateSchema(s);
       try (PreparedStatement ps =
           connection.prepareStatement(
