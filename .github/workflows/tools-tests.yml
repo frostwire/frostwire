@@ -12,6 +12,8 @@ on:
       - '.github/scripts/**'
       - 'android/release/**'
       - 'android/AndroidManifest.xml'
+      - 'android/changelog.txt'
+      - 'cli/Cargo.toml'
       - '*/gradle/wrapper/**'
       - 'Makefile'
       - '.github/dependabot.yml'

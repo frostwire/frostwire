@@ -41,8 +41,10 @@ The sections below are what each phase does and why; read them when a phase fail
 3. `android/release/ota.json`: `highlights` (the lines of the update dialog's changelog; the first
    one carries `{version}`, `{build}` and `{date}`), and `updateMessages` and `marketMessages` in
    en, es, pt and fr. Same style as the previous release's lines in android.php.
-4. `android/release/telluride-tag.txt`: the Telluride release whose `libtelluride-android.zip` goes
-   into the APK (the CI build takes it as `-PtellurideLibsDir`; no Rust or NDK in CI).
+
+The APK gets `libtelluride-android.zip` of the Telluride release that `fw` uses (`cli/Cargo.toml`); the
+Telluride bump workflow moves it together with the changelogs. The CI build takes it as
+`-PtellurideLibsDir`; no Rust or NDK in CI.
 
 **The signed APK is built by GitHub, not here.** The `Build Android` workflow of
 `frostwire/frostwire-tools` holds the keystore as secrets (set up in installer_builders/CI.md);

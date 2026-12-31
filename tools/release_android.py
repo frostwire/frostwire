@@ -25,8 +25,8 @@ What it does, in order (the version comes from android/AndroidManifest.xml):
   final       the release, the download link, the website and the OTA answer what they should
 
 The copy lives in git for review: android/release/post.md (blog post and release body),
-android/release/ota.json (highlights and the en/es/pt/fr messages), android/release/telluride-tag.txt
-(the Telluride release whose libraries go into the APK). Nothing is ever tagged moved or forced.
+android/release/ota.json (highlights and the en/es/pt/fr messages). The Telluride libraries of the APK
+are of the build that fw uses (cli/Cargo.toml). Nothing is ever tagged moved or forced.
 """
 import argparse
 import datetime
@@ -60,6 +60,14 @@ class ReleaseError(Exception):
 # ----------------------------------------------------------------------------------------------
 # Pure functions: versions, changelog, release body, the two PHP files, the blog's HTML
 # ----------------------------------------------------------------------------------------------
+
+
+def telluride_tag(cargo):
+    """The Telluride release that cli/Cargo.toml uses; the bump workflow moves it with the changelogs."""
+    match = re.search(r'^telluride = .*version = "(\d+)\.', cargo, re.MULTILINE)
+    if not match:
+        raise ReleaseError("cli/Cargo.toml does not say which Telluride build it uses")
+    return f"telluride-build-{match.group(1)}"
 
 
 def manifest_version(manifest_text):
@@ -372,7 +380,7 @@ class Release:
         v, b, _ = parse_header(changelog.split("\n", 1)[0])
         if (v, b) != (self.version, self.build):
             problems.append(f"changelog header is {v} build {b}, the manifest says {self.version} build {self.build}")
-        for name in ("post.md", "ota.json", "telluride-tag.txt"):
+        for name in ("post.md", "ota.json"):
             if not (ROOT / "android/release" / name).exists():
                 problems.append(f"android/release/{name} is missing")
         ota_file = ROOT / "android/release/ota.json"
@@ -427,7 +435,7 @@ class Release:
             self.log(f"using the APK you built: {src}")
             return
         sha = self.release_commit()
-        tag = (ROOT / "android/release/telluride-tag.txt").read_text().strip()
+        tag = telluride_tag(run(["git", "show", f"{sha}:cli/Cargo.toml"], cwd=ROOT).stdout)
         started = datetime.datetime.now(datetime.timezone.utc)
         self.log(f"dispatching {WORKFLOW} for frostwire {sha[:9]} with Telluride {tag}")
         run(["gh", "workflow", "run", WORKFLOW, "--repo", TOOLS_REPO, "-f", f"frostwire_ref={sha}", "-f", f"telluride_tag={tag}"])

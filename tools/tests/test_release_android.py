@@ -162,7 +162,13 @@ class ReleaseFiles(unittest.TestCase):
         ota = json.loads((ROOT / "android/release/ota.json").read_text())
         self.assertLessEqual((key(ota["version"]), int(ota["build"])), (key(version), int(build)))
         self.assertTrue((ROOT / "android/release/post.md").read_text().startswith("# FrostWire " + ota["version"]))
-        self.assertTrue((ROOT / "android/release/telluride-tag.txt").read_text().strip().startswith("telluride-build-"))
+
+    def test_the_apk_gets_the_telluride_build_that_the_changelog_announces(self):
+        announced = re.findall(r"Telluride (?:build )?(\d+)", (ROOT / "android/changelog.txt").read_text())
+        self.assertEqual(f"telluride-build-{max(map(int, announced))}",
+                         ra.telluride_tag((ROOT / "cli/Cargo.toml").read_text()))
+        with self.assertRaises(ra.ReleaseError):
+            ra.telluride_tag('[dependencies]\nserde = "1"\n')
 
     def test_every_language_has_both_messages(self):
         ota = json.loads((ROOT / "android/release/ota.json").read_text())
