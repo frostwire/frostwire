@@ -68,7 +68,12 @@ def blog_block(block):
     if block.startswith("```sh\n") and block.endswith("\n```"):
         return f"<pre><code>{html.escape(block[6:-4])}</code></pre>"
     def inline(text):
-        return re.sub(r"`([^`\n]+)`", r"<code>\1</code>", html.escape(text))
+        def render(match):
+            code, label, url = match.groups()
+            if code is not None:
+                return f"<code>{code}</code>"
+            return f'<a href="{url}">{label}</a>'
+        return re.sub(r"`([^`\n]+)`|\[([^\]\n]+)\]\((https://[^\s()]+)\)", render, html.escape(text))
     lines = block.split("\n")
     if all(line.startswith("- ") for line in lines):
         return "<ul>" + "".join(f"<li>{inline(line[2:])}</li>" for line in lines) + "</ul>"
@@ -300,7 +305,7 @@ def featured_media(version, slug):
         media = wp("media/" + str(int(marker.read_text())))
     else:
         result = wp("media/new", {"media_urls[0]": cover(version), "attrs[0][title]": slug,
-                                  "attrs[0][alt]": f"FrostWire CLI {version} on a CRT monitor"})
+                                  "attrs[0][alt]": f"FrostWire CLI {version}"})
         require(not result.get("media_errors") and len(result["media"]) == 1, "Check WordPress media upload")
         media = result["media"][0]
         marker.write_text(str(int(media["ID"])))

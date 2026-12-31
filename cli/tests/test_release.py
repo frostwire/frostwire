@@ -28,6 +28,13 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 release.notes("1.2.0", header + "\n - feature: current", article)
 
+    def test_article_links_are_https_and_escape_the_label_and_url(self):
+        self.assertEqual(release.blog_block("[A & B](https://example.org/?a=1&b=2)"),
+                         '<p><a href="https://example.org/?a=1&amp;b=2">A &amp; B</a></p>')
+        self.assertNotIn("<a ", release.blog_block("[link](javascript:alert)"))
+        self.assertNotIn("<a ", release.blog_block("`[label](https://example.org/)`"))
+        self.assertNotIn('href="https://example.org/"', release.blog_block('[x](https://example.org/"oops)'))
+
     def test_a_list_in_the_story_stays_a_list(self):
         self.assertEqual(release.blog_block("- use `fw`\n- a < b"),
                          "<ul><li>use <code>fw</code></li><li>a &lt; b</li></ul>")
