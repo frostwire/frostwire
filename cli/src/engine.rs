@@ -43,6 +43,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
+pub mod accounting;
+mod limits;
 mod sharing;
 
 /// The user agent the engine announces.
@@ -1352,6 +1354,9 @@ impl ListenRetry {
 
 /// The running engine.
 pub struct Engine {
+    // Serializes creation/removal of the record and the corresponding native handle.
+    membership: Mutex<()>,
+    accounting: Mutex<accounting::Ledger>,
     home: Home,
     settings: Arc<Mutex<Settings>>,
     manager: RwLock<Option<SessionManager>>,
@@ -1420,7 +1425,19 @@ impl Engine {
             seeds: Arc::clone(&seeds),
             snapshots: Arc::clone(&snapshots),
         }));
+        let mut ledger = accounting::Ledger::load(&home)?;
+        seeds.budget_blocked.store(
+            ledger
+                .report(
+                    &settings.lock().unwrap_or_else(PoisonError::into_inner),
+                    now_secs(),
+                )
+                .blocked,
+            Ordering::SeqCst,
+        );
         let engine = Engine {
+            membership: Mutex::new(()),
+            accounting: Mutex::new(ledger),
             seeds,
             peer_answers,
             file_errors,
@@ -1445,6 +1462,7 @@ impl Engine {
             crate::daemon_log!("the IP filter was not applied: {e}");
         }
         engine.restore();
+        engine.sample_usage(true, true)?;
         Ok(engine)
     }
 
@@ -1541,6 +1559,13 @@ impl Engine {
                 crate::daemon_log!("skipping unreadable record {}", path.display());
                 continue;
             };
+            let expired = record.seeding.deadline.is_some_and(|end| now_secs() >= end);
+            if expired && (!record.paused || record.stop_reason == Some(StopReason::Swarm)) {
+                self.records.update(&id, |r| {
+                    r.paused = true;
+                    r.stop_reason = Some(StopReason::Deadline);
+                });
+            }
             // Fail closed: an I2P only transfer never starts while I2P is off.
             let held = record.network == crate::network::NetworkMode::I2pOnly
                 && !record.paused
@@ -1549,7 +1574,8 @@ impl Engine {
                 self.records.update(&id, |r| r.i2p_hold = true);
             }
             let add = |p: AddTorrentParams, paused: bool| {
-                self.add_saved(&id, &record, p, paused || held).map(|_| ())
+                self.add_saved(&id, &record, p, paused || held || expired)
+                    .map(|_| ())
             };
             let path = self.snapshots.path(&id);
             if path.is_file() {
@@ -1657,10 +1683,20 @@ impl Engine {
         crate::files::check_patterns(&selection.only)?;
         let (mut params, magnet, bytes) = read_source(source)?;
         let id = params.info_hash().to_hex();
+        let _membership = self
+            .membership
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         if let Some(existing) = self.with(|m| Ok(m.session().find_torrent(params.info_hash())))? {
+            if seeding.new_only {
+                return Err(FwError::new(
+                    ErrorCode::Conflict,
+                    "transfer already exists; use fw limit to adjust it",
+                ));
+            }
             let mut result = existing_download(&existing, peers, selection.network)?;
             if !seeding.is_empty() || published {
-                self.change_seeding(&existing, &id, seeding, published);
+                self.change_seeding(&existing, &id, seeding, published)?;
             }
             result.transfer = self.view(&existing)?;
             return Ok(result);
@@ -1775,31 +1811,69 @@ impl Engine {
 
     /// Applies seeding changes to a transfer that exists, starting it again when the new limits
     /// no longer stop it, or stopping it when they do.
-    fn change_seeding(&self, h: &TorrentHandle, id: &str, change: &SeedOptions, published: bool) {
+    fn change_seeding(
+        &self,
+        h: &TorrentHandle,
+        id: &str,
+        change: &SeedOptions,
+        published: bool,
+    ) -> Result<()> {
         {
             let _gate = self.seeds.gate();
-            self.records.update(id, |r| {
+            let original = self
+                .read_record(id)
+                .ok_or_else(|| FwError::new(ErrorCode::NotFound, "missing transfer"))?;
+            if change.deadline.is_some()
+                && (original.stop_reason != Some(StopReason::NoSeed)
+                    || original.seeding.publish != Some(false)
+                    || !original.paused
+                    || !h.status().is_ok_and(|s| sharing::is_complete(&s)))
+            {
+                return Err(FwError::new(
+                    ErrorCode::Conflict,
+                    "transfer changed before preservation",
+                ));
+            }
+            let failure = || FwError::new(ErrorCode::Io, "could not save seeding choices");
+            if !self.records.update(id, |r| {
                 if r.seeding.apply(change) {
                     r.seed_waived = false;
                 }
                 r.published |= published;
-            });
-        }
-        let stopped = self
-            .read_record(id)
-            .is_some_and(|r| r.stop_reason.is_some() && !r.i2p_hold);
-        if stopped
-            && self.seeds.reached(h).is_none()
-            && let Err(e) = self.restart(h, id)
-        {
-            crate::daemon_log!("could not restart {id}: {}", e.message);
+            }) {
+                return Err(failure());
+            }
+            if original.stop_reason.is_some()
+                && !original.i2p_hold
+                && (original.network != crate::network::NetworkMode::I2pOnly
+                    || self.settings().i2p.enabled)
+                && (!SeedOptions {
+                    publish: None,
+                    ..*change
+                }
+                .is_empty()
+                    || published)
+            {
+                if let Some(reason) = self.seeds.reached(h) {
+                    if !self.records.update(id, |r| r.stop_reason = Some(reason)) {
+                        return Err(failure());
+                    }
+                } else {
+                    self.restart_locked(h, id)?;
+                }
+            }
         }
         self.seeds.check(h, None);
+        Ok(())
     }
 
     /// Starts again a transfer that a limit had stopped.
     fn restart(&self, h: &TorrentHandle, id: &str) -> Result<()> {
         let _gate = self.seeds.gate();
+        self.restart_locked(h, id)
+    }
+
+    fn restart_locked(&self, h: &TorrentHandle, id: &str) -> Result<()> {
         self.snapshots.invalidate(h)?;
         self.records.update(id, |r| {
             r.paused = false;
@@ -1815,7 +1889,7 @@ impl Engine {
     pub fn set_seeding(&self, id: &str, change: &SeedOptions) -> Result<Transfer> {
         let h = self.find(id)?;
         let t = transfer_of(&h)?;
-        self.change_seeding(&h, &t.id, change, false);
+        self.change_seeding(&h, &t.id, change, false)?;
         self.view(&h)
     }
 
@@ -1825,6 +1899,9 @@ impl Engine {
         let handles = self.handles().unwrap_or_default();
         for h in &handles {
             self.seeds.check(h, Some(now));
+        }
+        if let Err(e) = self.sample_usage(false, false) {
+            crate::daemon_log!("accounting: {}", e.message);
         }
         self.file_errors.keep(|id| {
             handles
@@ -1836,10 +1913,14 @@ impl Engine {
     }
 
     /// The transfers being seeded to the open network, by id: running, complete and not I2P only.
-    pub(crate) fn open_seeds(&self) -> Vec<(String, TorrentHandle)> {
+    pub(crate) fn open_seeds(&self, list_by_default: bool) -> Vec<(String, TorrentHandle)> {
         let seeding = |h: &TorrentHandle| {
             let t = transfer_of(h).ok()?;
-            (t.state == crate::transfer::TransferState::Seeding
+            let r = self.read_record(&t.id)?;
+            (r.seeding.publish.unwrap_or(list_by_default)
+                && !self.seeds.policy(&r).no_seed
+                && !self.seeds.budget_blocked.load(Ordering::SeqCst)
+                && t.state == crate::transfer::TransferState::Seeding
                 && t.network != crate::network::NetworkMode::I2pOnly)
                 .then_some(t.id)
         };
@@ -2045,7 +2126,12 @@ impl Engine {
     }
 
     fn set_paused_record(&self, id: &str, paused: bool) {
-        self.records.update(id, |r| r.paused = paused);
+        self.records.update(id, |r| {
+            r.paused = paused;
+            if paused && matches!(r.stop_reason, Some(StopReason::Swarm | StopReason::NoSeed)) {
+                r.stop_reason = None;
+            }
+        });
     }
 
     /// The files of a transfer with their progress and priorities.
@@ -2181,10 +2267,12 @@ impl Engine {
     /// As [`Engine::get`], and [`ErrorCode::Engine`].
     pub fn pause(&self, id: &str) -> Result<Transfer> {
         let h = self.find(id)?;
+        let gate = self.seeds.gate();
         h.unset_flags(TorrentFlags::AUTO_MANAGED)?;
         h.pause()?;
         self.seeds.count(&h, Instant::now(), true);
         self.set_paused_record(&transfer_of(&h)?.id, true);
+        drop(gate);
         self.snapshots.request(&h);
         self.snapshots.wait(Some(&h));
         // Last: what was still to be written when it paused can fail too.
@@ -2192,32 +2280,31 @@ impl Engine {
         self.view(&h)
     }
 
-    /// Invalidates the paused snapshot before re-enabling auto-management and resuming. A
-    /// transfer resumed here after reaching a seeding limit is not stopped by it again: it
-    /// seeds until paused or removed, or until a limit of its own is set.
+    /// Resumes without waiving a seeding limit.
     ///
     /// # Errors
-    /// As [`Engine::get`], plus [`ErrorCode::Io`] if a stale snapshot cannot be removed.
+    /// As [`Engine::get`], or a conflict if the seeding policy already stopped it.
     pub fn resume(&self, id: &str) -> Result<Transfer> {
         self.vpn_guard()?;
         let h = self.find(id)?;
-        if transfer_of(&h)?.network == crate::network::NetworkMode::I2pOnly {
+        let transfer = transfer_of(&h)?;
+        if transfer.network == crate::network::NetworkMode::I2pOnly {
             self.i2p_guard()?;
         }
-        self.snapshots.invalidate(&h)?;
-        let id = transfer_of(&h)?.id;
+        let id = transfer.id;
         {
-            let stopped = self
-                .read_record(&id)
-                .is_some_and(|r| r.stop_reason.is_some());
-            let complete = h.status().is_ok_and(|s| sharing::is_complete(&s));
-            let waive =
-                !is_unwritten(&h) && (stopped || (complete && self.seeds.reached(&h).is_some()));
             let _gate = self.seeds.gate();
+            if !is_unwritten(&h)
+                && h.status().is_ok_and(|s| sharing::is_complete(&s))
+                && let Some(reason) = self.seeds.reached(&h)
+            {
+                return Err(FwError::new(ErrorCode::Conflict,reason.label()).with_hint(
+                    format!("raise the limit with fw limit {id} or explicitly run fw resume {id} --unlimited")));
+            }
+            self.snapshots.invalidate(&h)?;
             self.records.update(&id, |r| {
                 r.paused = false;
                 r.stop_reason = None;
-                r.seed_waived |= waive;
             });
             self.run(&h, &id)?;
         }
@@ -2234,6 +2321,10 @@ impl Engine {
         delete_files: bool,
         delete_torrent: bool,
     ) -> Result<RemoveResult> {
+        let _membership = self
+            .membership
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         let h = self.find(id)?;
         let t = transfer_of(&h)?;
         let flags = if delete_files {
@@ -2248,9 +2339,11 @@ impl Engine {
                 .filter(|p| !p.starts_with(self.home.incoming_dir()))
                 .unwrap_or_else(|| exported_torrent(&t.id))
         });
+        self.sample_usage(false, true)?;
         self.with(|m| self.snapshots.remove(m, &h, &t.id, flags))?;
         self.records.remove(&t.id);
         self.seeds.forget(&t.id);
+        self.forget_usage(&t.id);
         self.file_errors.forget(&t.id);
         let _ = std::fs::remove_file(self.torrent_path(&t.id));
         let torrent_deleted = torrent.filter(|p| delete_torrent && delete_source_torrent(p, &t.id));
@@ -2304,13 +2397,18 @@ impl Engine {
         let required = self.settings().vpn_required;
         let blocked = required && !vpn.unwrap_or_else(|| crate::vpn::detect().active);
         let changed = self.vpn_blocked.swap(blocked, Ordering::SeqCst) != blocked;
+        self.apply_hold(&mut held, blocked, changed);
+    }
+
+    fn apply_hold(&self, held: &mut bool, vpn: bool, changed: bool) {
+        let blocked = vpn || self.seeds.budget_blocked.load(Ordering::SeqCst);
         if *held == blocked {
             return;
         }
-        if changed && blocked {
+        if changed && vpn {
             crate::daemon_log!("no VPN, holding BitTorrent back (VPN-Drop protection)");
         } else if changed {
-            crate::daemon_log!("VPN back (or protection off), resuming BitTorrent");
+            crate::daemon_log!("VPN back (or protection off)");
         }
         let applied = self.with(|m| {
             let _busy = crate::reports::busy("upkeep.vpn-apply", crate::reports::STALL_AFTER);
@@ -2323,7 +2421,7 @@ impl Engine {
         });
         match applied {
             Ok(()) => *held = blocked,
-            Err(e) => crate::daemon_log!("VPN-Drop protection tries again soon: {}", e.message),
+            Err(e) => crate::daemon_log!("session hold will retry: {}", e.message),
         }
     }
 
@@ -2441,8 +2539,16 @@ impl Engine {
     pub fn pause_all(&self) -> Result<Vec<Transfer>> {
         let mut paused = Vec::new();
         for h in self.handles()? {
+            let _gate = self.seeds.gate();
             let Ok(t) = transfer_of(&h) else { continue };
             if t.state == crate::transfer::TransferState::Paused {
+                if self.read_record(&t.id).is_some_and(|r| {
+                    r.stop_reason == Some(StopReason::Swarm)
+                        || (r.stop_reason == Some(StopReason::NoSeed)
+                            && r.seeding.publish == Some(false))
+                }) {
+                    self.set_paused_record(&t.id, true);
+                }
                 continue;
             }
             h.unset_flags(TorrentFlags::AUTO_MANAGED)?;
@@ -2481,6 +2587,7 @@ impl Engine {
             }
             match self.resume(&t.id) {
                 Ok(_) => {}
+                Err(e) if e.code == ErrorCode::Conflict => {}
                 Err(e) if e.code == ErrorCode::I2pUnavailable => {
                     self.records.update(&t.id, |r| {
                         r.paused = false;
@@ -2737,6 +2844,9 @@ impl Engine {
     /// Requests snapshots and waits up to five seconds for the batch before stopping.
     /// Safe to call more than once.
     pub fn shutdown(&self) {
+        if let Err(e) = self.sample_usage(false, true) {
+            crate::daemon_log!("saving statistics: {}", e.message);
+        }
         for h in self.handles().unwrap_or_default() {
             self.seeds.count(&h, Instant::now(), true);
         }

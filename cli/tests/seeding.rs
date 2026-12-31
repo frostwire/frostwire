@@ -90,7 +90,7 @@ fn fetch(me: &TestHome, p: &Published, extra: &[&str]) -> Value {
 }
 
 #[test]
-fn no_seed_stops_at_completion_stays_stopped_and_yields_to_a_resume_by_hand() {
+fn no_seed_survives_restarts_and_requires_an_explicit_override() {
     let p = published(300_000);
     let me = TestHome::new();
     me.start();
@@ -109,8 +109,9 @@ fn no_seed_stops_at_completion_stays_stopped_and_yields_to_a_resume_by_hand() {
     // Not resumed by resume-all, which is for what a person paused.
     me.ok(&["resume-all"]);
     assert_eq!(show(&me, &p.id)["stop_reason"], "no_seed");
-    // Resumed by hand, it seeds and stays seeding.
-    me.ok(&["resume", &p.id]);
+    assert_eq!(me.err(&["resume", &p.id]).1, 8);
+    assert_eq!(show(&me, &p.id)["stop_reason"], "no_seed");
+    me.ok(&["resume", &p.id, "--unlimited"]);
     wait_state(&me, &p.id, "seeding");
     std::thread::sleep(Duration::from_secs(3));
     let t = show(&me, &p.id);
@@ -340,8 +341,8 @@ fn seeding_time_counts_only_while_seeding_and_survives_a_restart() {
     let t = engine.get(&id).unwrap();
     assert_eq!(t.stop_reason, Some(StopReason::Time), "{t:?}");
     assert_eq!((t.state, t.is_complete()), (TransferState::Paused, true));
-    // Resumed by hand: no limit stops it again, until one is set.
-    engine.resume(&id).unwrap();
+    assert!(engine.resume(&id).is_err());
+    engine.set_seeding(&id, &seed_time(0)).unwrap();
     pass(&engine, &mut clock, 100);
     let t = engine.get(&id).unwrap();
     assert_eq!((t.stop_reason, t.sharing.time_limit_seconds), (None, None));
@@ -424,7 +425,7 @@ fn a_transfer_added_again_starts_counting_from_zero() {
 }
 
 #[test]
-fn a_transfer_paused_past_a_lowered_limit_is_not_stopped_when_resumed_by_hand() {
+fn a_manual_resume_respects_a_lowered_limit() {
     let (engine, _home, _dir, id) = engine_with_content();
     let mut clock = Instant::now();
     pass(&engine, &mut clock, 40);
@@ -432,6 +433,8 @@ fn a_transfer_paused_past_a_lowered_limit_is_not_stopped_when_resumed_by_hand() 
     engine.set_seeding(&id, &seed_time(10)).unwrap();
     // A manual pause stays a manual pause.
     assert_eq!(engine.get(&id).unwrap().stop_reason, None);
+    assert!(engine.resume(&id).is_err());
+    engine.set_seeding(&id, &seed_time(500)).unwrap();
     engine.resume(&id).unwrap();
     pass(&engine, &mut clock, 100);
     let t = engine.get(&id).unwrap();
@@ -571,4 +574,58 @@ fn ratios_and_durations_are_read_or_refused() {
     let ratio: Ratio = serde_json::from_str("1.5").unwrap();
     assert_eq!(ratio.milli(), 1500);
     assert!(serde_json::from_str::<Ratio>("-1").is_err());
+}
+
+#[test]
+fn upload_thresholds_preserve_totals_and_stop_automatically() {
+    let p = published(400_000);
+    p.home.ok(&["limit", &p.id, "--seed-bytes", "1"]);
+    let me = TestHome::new();
+    me.start();
+    fetch(&me, &p, &[]);
+    wait_stopped(&p.home, &p.id, "bytes");
+    let stopped = p.home.ok(&["seeds", "--stopped"]);
+    assert_eq!(stopped["transfers"][0]["sharing"]["byte_limit"], 1);
+    let sent = p.home.ok(&["stats"])["uploaded_bytes"].as_u64().unwrap();
+    assert!(sent >= 1);
+    p.home.ok(&["settings", "set", "upload_budget_daily", "1"]);
+    assert_eq!(p.home.ok(&["budget"])["blocked"], true);
+    p.home.ok(&["stop"]);
+    p.home.start();
+    assert_eq!(p.home.ok(&["budget"])["blocked"], true);
+    p.home
+        .ok(&["settings", "set", "upload_budget_daily", "unlimited"]);
+    assert_eq!(p.home.ok(&["budget"])["blocked"], false);
+    p.home.ok(&["rmtransfer", &p.id]);
+    assert!(p.home.ok(&["stats"])["uploaded_bytes"].as_u64().unwrap() >= sent);
+}
+
+#[test]
+fn scarcity_can_extend_a_ratio_but_never_a_time_byte_or_deadline_limit() {
+    use frostwire::seeding::stopping_reason;
+    let mut own = Overrides {
+        min_seeds: Some(3),
+        ..Overrides::default()
+    };
+    let ratio = Some(StopReason::Ratio);
+    assert_eq!(stopping_reason(ratio, 10, 9, false, own, Some(2), 1), None);
+    assert_eq!(
+        stopping_reason(ratio, 10, 10, false, own, Some(2), 1),
+        ratio
+    );
+    assert_eq!(stopping_reason(ratio, 10, 1, false, own, None, 1), ratio);
+    assert_eq!(
+        stopping_reason(ratio, 10, 1, true, own, Some(2), 1),
+        Some(StopReason::Bytes)
+    );
+    own.deadline = Some(90);
+    assert_eq!(
+        stopping_reason(None, 0, 1, false, own, Some(3), 1),
+        Some(StopReason::Swarm)
+    );
+    assert_eq!(stopping_reason(None, 0, 2, false, own, Some(2), 2), None);
+    assert_eq!(
+        stopping_reason(None, 0, 3, false, own, Some(2), 90),
+        Some(StopReason::Deadline)
+    );
 }

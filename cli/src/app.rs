@@ -248,6 +248,9 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Stop => "stop",
         Command::Status => "status",
         Command::Download(_) => "download",
+        Command::Seeds { .. } => "seeds",
+        Command::Stats => "stats",
+        Command::Budget => "budget",
         Command::Transfers => "transfers",
         Command::Show { .. } => "show",
         Command::Pause { .. } => "pause",
@@ -339,6 +342,14 @@ pub fn run(cli: &Cli) -> Result<Done> {
     ) {
         crate::update::check_in_background(&home, false);
     }
+    if needs_policy_engine(&cli.command) {
+        let _: crate::engine::accounting::Report = client::request_as(&home, &Request::Accounting)
+            .map_err(|e| {
+                e.with_hint(
+                    "use fw stop and fw start to run the updated engine before changing sharing",
+                )
+            })?;
+    }
     dispatch(&home, cli)
 }
 
@@ -359,6 +370,23 @@ pub fn update_reminder(cli: &Cli) -> Option<String> {
     crate::update::remind(&home, crate::logs::now_secs()).map(|n| n.to_string())
 }
 
+fn needs_policy_engine(c: &Command) -> bool {
+    match c {
+        Command::Download(a) => {
+            a.publish || a.no_publish || a.seed_bytes.is_some() || a.keep_if_seeds_below.is_some()
+        }
+        Command::Limit {
+            publish,
+            no_publish,
+            seed_bytes,
+            keep_if_seeds_below,
+            ..
+        } => *publish || *no_publish || seed_bytes.is_some() || keep_if_seeds_below.is_some(),
+        Command::Resume { .. } | Command::Seeds { .. } => true,
+        _ => false,
+    }
+}
+
 fn dispatch(home: &Home, cli: &Cli) -> Result<Done> {
     let style = Style::for_stream(cli.color, false);
     let progress = !cli.json;
@@ -367,6 +395,9 @@ fn dispatch(home: &Home, cli: &Cli) -> Result<Done> {
         Command::Stop => stop(home),
         Command::Status => status(home, style),
         Command::Download(a) => download(home, a, style, progress),
+        Command::Seeds { .. } | Command::Stats | Command::Budget => {
+            contribution(home, cli, style)
+        }
         Command::Transfers => {
             let transfers: Vec<Transfer> = client::request_as(home, &Request::List)?;
             let human = render_transfers(&transfers, style);
@@ -638,6 +669,49 @@ fn file_action(home: &Home, command: &Command, style: Style) -> Result<Done> {
     }
 }
 
+fn resume(home: &Home, command: &Command, style: Style) -> Result<Done> {
+    let one = |request: Request| -> Result<Transfer> { client::request_as(home, &request) };
+    match command {
+        Command::Resume {
+            id,
+            seed_ratio,
+            seed_time,
+            unlimited,
+        } => {
+            if *unlimited || seed_ratio.is_some() || seed_time.is_some() {
+                let seeding = SeedOptions {
+                    defaults: *unlimited,
+                    no_seed: Some(false),
+                    ratio: if *unlimited {
+                        Some(crate::seeding::Choice::Set(
+                            crate::seeding::Ratio::UNLIMITED,
+                        ))
+                    } else {
+                        *seed_ratio
+                    },
+                    time: if *unlimited {
+                        Some(crate::seeding::Choice::Set(0))
+                    } else {
+                        *seed_time
+                    },
+                    bytes: unlimited.then_some(0),
+                    ..SeedOptions::default()
+                };
+                one(Request::Limit {
+                    id: id.clone(),
+                    download: None,
+                    upload: None,
+                    seeding,
+                })?;
+            }
+            let t = one(Request::Resume { id: id.clone() })?;
+            let human = format!("{} {}", style.green("resumed"), describe(&t, style));
+            done("resume", &t, human)
+        }
+        _ => Err(FwError::internal("not a resume command")),
+    }
+}
+
 /// `pause`, `resume`, `pause-all`, `resume-all`, `recheck`, `announce` and `limit`.
 fn transfer_action(home: &Home, command: &Command, style: Style) -> Result<Done> {
     let one = |request: Request| -> Result<Transfer> { client::request_as(home, &request) };
@@ -647,11 +721,7 @@ fn transfer_action(home: &Home, command: &Command, style: Style) -> Result<Done>
             let human = format!("{} {}", style.yellow("paused"), describe(&t, style));
             done("pause", &t, human)
         }
-        Command::Resume { id } => {
-            let t = one(Request::Resume { id: id.clone() })?;
-            let human = format!("{} {}", style.green("resumed"), describe(&t, style));
-            done("resume", &t, human)
-        }
+        Command::Resume { .. } => resume(home, command, style),
         Command::PauseAll | Command::ResumeAll => {
             let all = matches!(command, Command::PauseAll);
             let request = if all {
@@ -683,6 +753,10 @@ fn transfer_action(home: &Home, command: &Command, style: Style) -> Result<Done>
             no_seed,
             seed,
             seed_defaults,
+            seed_bytes,
+            publish,
+            no_publish,
+            keep_if_seeds_below,
         } => {
             let t = one(Request::Limit {
                 id: id.clone(),
@@ -697,6 +771,10 @@ fn transfer_action(home: &Home, command: &Command, style: Style) -> Result<Done>
                         seed.then_some(false)
                     },
                     defaults: *seed_defaults,
+                    bytes: *seed_bytes,
+                    publish: (*publish || *no_publish).then_some(*publish),
+                    min_seeds: *keep_if_seeds_below,
+                    ..SeedOptions::default()
                 },
             })?;
             let shown = |n: u64| {
@@ -1447,6 +1525,33 @@ fn may_fetch_torrent(home: &Home, network: Option<crate::network::NetworkMode>) 
     Ok(())
 }
 
+fn preview_sharing(home: &Home, options: &SeedOptions) -> Result<()> {
+    let settings = Settings::load(home)?;
+    let mut own = crate::seeding::Overrides::default();
+    own.apply(options);
+    let policy = crate::seeding::Policy::resolve(&settings, own, false, false);
+    let bytes = own.bytes.unwrap_or(settings.seed_bytes_limit);
+    let s = crate::seeding::Sharing {
+        ratio_limit: policy.ratio.value(),
+        time_limit_seconds: (policy.time_secs != 0).then_some(policy.time_secs),
+        no_seed: policy.no_seed,
+        byte_limit: (bytes != 0).then_some(bytes),
+        min_seeds: own.min_seeds,
+        automatic_listing: options
+            .publish
+            .or(settings.icebridge.share_seeding)
+            .unwrap_or(true),
+        ..Default::default()
+    };
+    writeln!(
+        Terminal::new(std::io::stderr()),
+        "For a new download: {} · automatic listings {}. Pieces may upload during download.",
+        seed_limits(&s),
+        listing_label(&s)
+    )
+    .map_err(|e| FwError::io("showing sharing choices", &e))
+}
+
 fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Result<Done> {
     let source = classify(&a.source)?;
     for p in &a.peers {
@@ -1455,6 +1560,18 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
     client::daemon_info(home)?;
     if matches!(source, DownloadSource::Url(_)) {
         may_fetch_torrent(home, a.network)?;
+    }
+    let seeding = SeedOptions {
+        ratio: a.seed_ratio,
+        time: a.seed_time,
+        no_seed: a.no_seed.then_some(true),
+        bytes: a.seed_bytes,
+        publish: (a.publish || a.no_publish).then_some(a.publish),
+        min_seeds: a.keep_if_seeds_below,
+        ..SeedOptions::default()
+    };
+    if progress && std::io::stderr().is_terminal() {
+        preview_sharing(home, &seeding)?;
     }
     let add = add_source(home, &source)?;
     let result: Result<AddResult> = client::request_as(
@@ -1467,12 +1584,7 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
             only: a.only.clone(),
             sequential: a.sequential,
             network: a.network,
-            seeding: SeedOptions {
-                ratio: a.seed_ratio,
-                time: a.seed_time,
-                no_seed: a.no_seed.then_some(true),
-                defaults: false,
-            },
+            seeding,
             published: false,
         },
     );
@@ -1513,6 +1625,7 @@ fn download(home: &Home, a: &DownloadArgs, style: Style, progress: bool) -> Resu
             describe(&transfer, style)
         )
     };
+    let human = format!("{human}\n  {}", sharing_summary(&transfer));
     done(
         "download",
         &DownloadReport {
@@ -1558,6 +1671,13 @@ fn wait_for(home: &Home, id: &str, timeout: Option<Duration>, progress: bool) ->
                 Err(e) if e.code == ErrorCode::Timeout => {}
                 Err(e) => return Err(e),
             }
+        }
+        if t.sharing.budget_blocked && !t.is_complete() {
+            return Err(FwError::new(
+                ErrorCode::Conflict,
+                "BitTorrent is on hold for an upload budget",
+            )
+            .with_hint("see fw budget and retry after the allowance resets"));
         }
         if t.state == TransferState::Error {
             if tty {
@@ -1609,7 +1729,90 @@ fn seed_limits(s: &crate::seeding::Sharing) -> String {
     let time = s
         .time_limit_seconds
         .map_or_else(|| "unlimited".into(), |t| format_duration(Some(t)));
-    format!("ratio {ratio}, time {time}")
+    let mut limits = format!("ratio {ratio}, time {time}");
+    if let Some(n) = s.byte_limit {
+        let _ = write!(limits, ", upload {}", format_bytes(n));
+    }
+    if let Some(n) = s.min_seeds {
+        let _ = write!(limits, ", target {n} other seeds");
+    }
+    if let Some(n) = s.deadline {
+        let _ = write!(limits, ", until {}", crate::logs::utc_timestamp(n));
+    }
+    limits
+}
+
+fn listing_label(s: &crate::seeding::Sharing) -> &'static str {
+    if s.automatic_listing {
+        "on for eligible public seeds"
+    } else {
+        "off"
+    }
+}
+
+fn sharing_summary(t: &Transfer) -> String {
+    let s = &t.sharing;
+    let listing = listing_label(s);
+    let state = t
+        .stop_reason
+        .map_or_else(|| seed_limits(s), |r| r.label().to_string());
+    format!(
+        "Seeding: {state} | uploaded {} | automatic listings: {listing}",
+        format_bytes(s.uploaded_bytes)
+    )
+}
+
+fn contribution(home: &Home, cli: &Cli, style: Style) -> Result<Done> {
+    match &cli.command {
+        Command::Seeds {
+            active,
+            stopped,
+            unlimited,
+        } => seeds(home, *active, *stopped, *unlimited, style),
+        Command::Stats | Command::Budget => {
+            let r: crate::engine::accounting::Report =
+                client::request_as(home, &Request::Accounting)?;
+            done(command_name(&cli.command), &r, r.human())
+        }
+        _ => Err(FwError::internal("not a contribution command")),
+    }
+}
+
+fn seeds(home: &Home, active: bool, stopped: bool, unlimited: bool, style: Style) -> Result<Done> {
+    let mut transfers: Vec<Transfer> = client::request_as(home, &Request::List)?;
+    transfers.retain(|t| {
+        let paused =
+            t.state == TransferState::Paused && (t.progress >= 1.0 || t.stop_reason.is_some());
+        let running = t.state == TransferState::Seeding;
+        let s = &t.sharing;
+        let bounded = s.no_seed
+            || s.ratio_limit.is_some()
+            || s.time_limit_seconds.is_some()
+            || s.byte_limit.is_some()
+            || s.deadline.is_some();
+        (running || paused || t.state == TransferState::Finished)
+            && (!active || running)
+            && (!stopped || paused)
+            && (!unlimited || !bounded)
+    });
+    let mut out = String::from("ID      RATIO   SEEDED     STATUS / NAME");
+    for t in &transfers {
+        let s = &t.sharing;
+        let ratio = s.ratio.map_or_else(|| "-".into(), |r| format!("{r:.2}"));
+        let state = t.stop_reason.map_or_else(|| t.state.label(), |r| r.label());
+        let _ = write!(
+            out,
+            "\n{}  {ratio:>5}   {:<9}  {state}  {}\n        {}",
+            style.cyan(t.short_id()),
+            format_duration(Some(s.seeding_seconds)),
+            t.name,
+            seed_limits(s)
+        );
+    }
+    if transfers.is_empty() {
+        out = "No matching seeds.".into();
+    }
+    done("seeds", &TransfersReport { transfers }, out)
 }
 
 fn describe(t: &Transfer, style: Style) -> String {
@@ -1722,6 +1925,7 @@ fn render_transfer_detail(t: &Transfer, style: Style) -> String {
         }
     );
     let _ = writeln!(h, "  seeding   {}", seed_limits(shared));
+    let _ = writeln!(h, "  automatic listings   {}", listing_label(shared));
     if let Some(e) = &t.error {
         let _ = writeln!(h, "  error     {}", style.red(e));
     }
@@ -2461,6 +2665,14 @@ fn settings(home: &Home, c: &SettingsCommand, style: Style) -> Result<Done> {
             )
         }
         SettingsCommand::Set { key, value } => {
+            if matches!(
+                key.as_str(),
+                "upload_budget_daily" | "upload_budget_monthly" | "seed_bytes_limit"
+            ) && home.daemon_file().exists()
+            {
+                let _: crate::engine::accounting::Report =
+                    client::request_as(home, &Request::Accounting)?;
+            }
             s.set(key, value)?;
             s.save(home)?;
             if !s.reports {

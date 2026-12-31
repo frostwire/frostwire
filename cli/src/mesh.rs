@@ -476,16 +476,12 @@ impl Mesh {
     /// does not share what they seed.
     pub(crate) fn list_seeds(
         &self,
-        seeding: impl FnOnce() -> Vec<(String, rlibtorrent::TorrentHandle)>,
+        seeding: impl FnOnce(bool) -> Vec<(String, rlibtorrent::TorrentHandle)>,
     ) {
         if lock_of(&self.node).is_none() {
             return;
         }
-        let seeds = if crate::icebridge::shares_seeding(&self.home) {
-            self.entries_of(&seeding())
-        } else {
-            vec![]
-        };
+        let seeds = self.entries_of(&seeding(crate::icebridge::shares_seeding(&self.home)));
         if let Some(node) = lock_of(&self.node).as_ref() {
             node.set_seeds(seeds);
         }

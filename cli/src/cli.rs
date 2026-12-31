@@ -102,6 +102,25 @@ pub enum Command {
         after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a   # info hash alone, peers from the DHT\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600\n  fw download ./show.torrent --only '*.mkv' --only 'Extras/*'\n  fw download 'magnet:?xt=urn:btih:...' --sequential   # play while it downloads\n  fw download ./album.torrent --network i2p   # needs an I2P tracker and fw i2p start"
     )]
     Download(DownloadArgs),
+    /// Show seeding progress, limits and reasons for stopping.
+    #[command(after_help = "Examples: fw seeds --active, fw --json seeds --unlimited")]
+    Seeds {
+        /// Only actively seeding transfers.
+        #[arg(long, conflicts_with = "stopped")]
+        active: bool,
+        /// Only completed, paused transfers.
+        #[arg(long)]
+        stopped: bool,
+        /// Only transfers without seeding limits.
+        #[arg(long)]
+        unlimited: bool,
+    },
+    /// Show local lifetime BitTorrent contribution totals.
+    #[command(after_help = "Example: fw --json stats")]
+    Stats,
+    /// Show today's and this month's upload budgets (UTC).
+    #[command(after_help = "Example: fw settings set upload_budget_daily 10G")]
+    Budget,
     /// List the transfers.
     #[command(
         visible_alias = "ls",
@@ -123,6 +142,15 @@ pub enum Command {
     /// Resume a paused transfer.
     #[command(after_help = "Example:\n  fw resume c12f")]
     Resume {
+        /// Explicitly remove per-transfer seeding limits and resume.
+        #[arg(long, conflicts_with_all=["seed_ratio","seed_time"])]
+        unlimited: bool,
+        /// Set a new total share ratio target.
+        #[arg(long,value_parser=parse_ratio_choice)]
+        seed_ratio: Option<crate::seeding::Choice<crate::seeding::Ratio>>,
+        /// Set a new total seeding time.
+        #[arg(long,value_parser=parse_time_choice)]
+        seed_time: Option<crate::seeding::Choice<u64>>,
         /// The transfer id, or a unique prefix of 4+ characters.
         id: String,
     },
@@ -168,10 +196,22 @@ pub enum Command {
     },
     /// Set a transfer's own speed and seeding limits (kept across restarts).
     #[command(
-        group(clap::ArgGroup::new("change").required(true).multiple(true).args(["down", "up", "seed_ratio", "seed_time", "no_seed", "seed", "seed_defaults"])),
+        group(clap::ArgGroup::new("change").required(true).multiple(true).args(["down", "up", "seed_ratio", "seed_time", "no_seed", "seed", "seed_defaults","seed_bytes","publish","no_publish","keep_if_seeds_below"])),
         after_help = "Examples:\n  fw limit c12f --down 2M\n  fw limit c12f --up 100K --down unlimited\n  fw limit c12f --seed-ratio 2 --seed-time 7d\n  fw limit c12f --seed-ratio unlimited   # this one has no ratio limit\n  fw limit c12f --no-seed               # stop seeding once complete\n  fw limit c12f --seed-defaults         # follow the settings again\n\nThe global speed limits (fw settings set download_limit 5M) still apply on top. A seeding\nlimit of a transfer replaces the global one (seed_ratio_limit, seed_time_limit, seeding).\nRaising or removing the limit that stopped a transfer starts it again."
     )]
     Limit {
+        /// Upload threshold including uploads while downloading (5G, unlimited).
+        #[arg(long,value_parser=parse_bytes,conflicts_with="no_seed")]
+        seed_bytes: Option<u64>,
+        /// List this eligible seed on IceBridge.
+        #[arg(long, conflicts_with = "no_publish")]
+        publish: bool,
+        /// Exclude this seed from automatic IceBridge listings.
+        #[arg(long)]
+        no_publish: bool,
+        /// Keep seeding past the ratio if fewer other seeds are known (0 disables).
+        #[arg(long, conflicts_with = "no_seed")]
+        keep_if_seeds_below: Option<u32>,
         /// The transfer id, or a unique prefix of 4+ characters.
         id: String,
         /// Download limit (500K, 2M, unlimited).
@@ -394,6 +434,18 @@ pub enum Command {
     reason = "independent command line switches"
 )]
 pub struct DownloadArgs {
+    /// Upload threshold including uploads while downloading (5G, unlimited).
+    #[arg(long,value_parser=parse_bytes,conflicts_with="no_seed")]
+    pub seed_bytes: Option<u64>,
+    /// List this eligible seed on IceBridge.
+    #[arg(long, conflicts_with_all=["no_publish","no_seed"])]
+    pub publish: bool,
+    /// Exclude this seed from automatic IceBridge listings.
+    #[arg(long)]
+    pub no_publish: bool,
+    /// Keep seeding past the ratio if fewer other seeds are known (0 disables).
+    #[arg(long, conflicts_with = "no_seed")]
+    pub keep_if_seeds_below: Option<u32>,
     /// A magnet link, an http(s) URL of a .torrent, a .torrent file, or a bare info hash
     /// (40 or 64 hex digits, or 32 base32 characters). A bare hash carries no trackers:
     /// its file list and peers come from the DHT, so rare torrents can take a while.
@@ -466,6 +518,10 @@ fn parse_interval(text: &str) -> Result<f64, String> {
 fn parse_priority(text: &str) -> Result<crate::files::Priority, String> {
     crate::files::Priority::from_name(text)
         .ok_or_else(|| format!("`{text}` is not a priority (skip, low, normal or high)"))
+}
+
+fn parse_bytes(text: &str) -> Result<u64, String> {
+    crate::settings::parse_budget(text).map_err(|e| e.message)
 }
 
 fn parse_rate(text: &str) -> Result<u64, String> {

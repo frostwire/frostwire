@@ -1,0 +1,413 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fw seeds --json",
+  "description": "The success envelope: `{\"schema_version\":1,\"ok\":true,\"command\":\"...\",\"data\":{...}}`.\n\n```\nlet e = frostwire::output::Envelope { schema_version: 1, ok: true, command: \"x\".into(), data: 5 };\nassert_eq!(serde_json::to_string(&e).unwrap(), r#\"{\"schema_version\":1,\"ok\":true,\"command\":\"x\",\"data\":5}\"#);\n```",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "[`SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "ok": {
+      "description": "Always `true`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command (`transfers`, `settings.get`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "description": "The command's result.",
+      "$ref": "#/$defs/TransfersReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "command",
+    "data"
+  ],
+  "$defs": {
+    "TransfersReport": {
+      "description": "`fw transfers`.",
+      "type": "object",
+      "properties": {
+        "transfers": {
+          "description": "The transfers.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Transfer"
+          }
+        }
+      },
+      "required": [
+        "transfers"
+      ]
+    },
+    "Transfer": {
+      "description": "One transfer, as every transfer command reports it.\n\n```\nlet t = frostwire::transfer::Transfer::example();\nassert_eq!(t.progress, 0.5);\nassert_eq!(t.eta_seconds, Some(10));\n```",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The id (info hash, lower-case hex).",
+          "type": "string"
+        },
+        "name": {
+          "description": "The torrent's name (the magnet's `dn` or the hash until the metadata arrives).",
+          "type": "string"
+        },
+        "state": {
+          "description": "The state.",
+          "$ref": "#/$defs/TransferState"
+        },
+        "progress": {
+          "description": "Progress from 0.0 to 1.0.",
+          "type": "number",
+          "format": "double"
+        },
+        "total_bytes": {
+          "description": "Bytes wanted (0 until the metadata arrives).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "done_bytes": {
+          "description": "Bytes of the wanted data on disk.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "download_rate": {
+          "description": "Download speed, bytes per second.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "upload_rate": {
+          "description": "Upload speed, bytes per second.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "peers": {
+          "description": "Connected peers (seeds included).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "seeds": {
+          "description": "Connected seeds.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "eta_seconds": {
+          "description": "Estimated seconds left, when it is downloading.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "save_path": {
+          "description": "The folder the files are saved in.",
+          "type": "string"
+        },
+        "magnet": {
+          "description": "The magnet link of the transfer.",
+          "type": "string"
+        },
+        "error": {
+          "description": "The error that stopped it, when there is one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "network": {
+          "description": "The networks it may use.",
+          "$ref": "#/$defs/NetworkMode",
+          "default": "mixed"
+        },
+        "download_limit": {
+          "description": "Its own download limit, bytes per second (0: only the global limit).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "upload_limit": {
+          "description": "Its own upload limit, bytes per second (0: only the global limit).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "stop_reason": {
+          "description": "Why `fw` stopped it from seeding (it is then `paused`), when it did.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StopReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sharing": {
+          "description": "What it uploaded, how long it seeded and the limits that apply to it.",
+          "$ref": "#/$defs/Sharing",
+          "default": {
+            "automatic_listing": false,
+            "budget_blocked": false,
+            "custom_limits": false,
+            "byte_limit": null,
+            "publish": null,
+            "min_seeds": null,
+            "deadline": null,
+            "uploaded_bytes": 0,
+            "ratio": null,
+            "seeding_seconds": 0,
+            "ratio_limit": null,
+            "time_limit_seconds": null,
+            "no_seed": false,
+            "published": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "state",
+        "progress",
+        "total_bytes",
+        "done_bytes",
+        "download_rate",
+        "upload_rate",
+        "peers",
+        "seeds",
+        "save_path",
+        "magnet"
+      ]
+    },
+    "TransferState": {
+      "description": "The state of a transfer, as `fw` names it.\n\n```\nuse frostwire::transfer::TransferState;\nassert_eq!(serde_json::to_string(&TransferState::Metadata).unwrap(), \"\\\"metadata\\\"\");\nassert!(TransferState::Seeding.is_complete());\n```",
+      "oneOf": [
+        {
+          "description": "Checking the files on disk.",
+          "type": "string",
+          "const": "checking"
+        },
+        {
+          "description": "Fetching the torrent's metadata from peers (magnet links).",
+          "type": "string",
+          "const": "metadata"
+        },
+        {
+          "description": "Downloading.",
+          "type": "string",
+          "const": "downloading"
+        },
+        {
+          "description": "Every wanted file is complete (some files were skipped).",
+          "type": "string",
+          "const": "finished"
+        },
+        {
+          "description": "Complete and sharing.",
+          "type": "string",
+          "const": "seeding"
+        },
+        {
+          "description": "Paused by the user (`fw pause`).",
+          "type": "string",
+          "const": "paused"
+        },
+        {
+          "description": "Waiting for its turn in the queue.",
+          "type": "string",
+          "const": "queued"
+        },
+        {
+          "description": "Stopped by an error (see `error`).",
+          "type": "string",
+          "const": "error"
+        },
+        {
+          "description": "A state this version does not know.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    },
+    "NetworkMode": {
+      "description": "The networks a transfer may use.",
+      "oneOf": [
+        {
+          "description": "Clearnet and I2P peers, as FrostWire always has (libtorrent's automatic policy, so the\n`i2p.allow_mixed` setting still applies to a torrent with `.i2p` trackers).",
+          "type": "string",
+          "const": "mixed"
+        },
+        {
+          "description": "I2P peers and trackers only; paused while I2P is off.",
+          "type": "string",
+          "const": "i2p_only"
+        },
+        {
+          "description": "Clearnet peers only; I2P peers are refused.",
+          "type": "string",
+          "const": "clearnet_only"
+        }
+      ]
+    },
+    "StopReason": {
+      "description": "Why `fw` stopped a transfer from seeding.\n\n```\nuse frostwire::seeding::StopReason;\nassert_eq!(serde_json::to_string(&StopReason::NoSeed).unwrap(), \"\\\"no_seed\\\"\");\nassert_eq!(StopReason::Time.label(), \"seed time limit reached\");\n```",
+      "oneOf": [
+        {
+          "description": "The share ratio limit was reached.",
+          "type": "string",
+          "const": "ratio"
+        },
+        {
+          "description": "It seeded for as long as the limit allows.",
+          "type": "string",
+          "const": "time"
+        },
+        {
+          "description": "It is not to be seeded (`--no-seed`, or `seeding` off).",
+          "type": "string",
+          "const": "no_seed"
+        },
+        {
+          "description": "Upload threshold reached.",
+          "type": "string",
+          "const": "bytes"
+        },
+        {
+          "description": "Enough other seeds are available.",
+          "type": "string",
+          "const": "swarm"
+        },
+        {
+          "description": "The preservation period ended.",
+          "type": "string",
+          "const": "deadline"
+        }
+      ]
+    },
+    "Sharing": {
+      "description": "How a transfer is sharing, as every transfer command reports it.\n\n```\nlet s = frostwire::seeding::Sharing::default();\nassert!(s.ratio.is_none() && !s.no_seed);\n```",
+      "type": "object",
+      "properties": {
+        "automatic_listing": {
+          "description": "Configured automatic listing preference. Actual visibility depends on eligibility and the node.",
+          "type": "boolean",
+          "default": false
+        },
+        "budget_blocked": {
+          "description": "The session is paused for an upload budget.",
+          "type": "boolean",
+          "default": false
+        },
+        "custom_limits": {
+          "description": "At least one seeding limit has been explicitly set for this transfer.",
+          "type": "boolean",
+          "default": false
+        },
+        "byte_limit": {
+          "description": "Upload threshold, including uploads during download.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "default": null
+        },
+        "publish": {
+          "description": "Per-transfer automatic listing choice. Null inherits the node setting.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "min_seeds": {
+          "description": "Desired number of other seeds, when set.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "deadline": {
+          "description": "Preservation end time, in Unix seconds.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "default": null
+        },
+        "uploaded_bytes": {
+          "description": "Bytes uploaded, ever (also while downloading).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "ratio": {
+          "description": "`uploaded_bytes` over the wanted bytes, `null` while those are unknown or zero.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "seeding_seconds": {
+          "description": "Seconds spent seeding, ever: not while paused or while the engine was off.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        },
+        "ratio_limit": {
+          "description": "The ratio that stops it, `null` for none.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "time_limit_seconds": {
+          "description": "The seeding time that stops it, seconds, `null` for none.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "default": null
+        },
+        "no_seed": {
+          "description": "Whether it stops as soon as it is complete.",
+          "type": "boolean",
+          "default": false
+        },
+        "published": {
+          "description": "Whether the person published it (`fw create-torrent --seed`): the global limits leave\nit alone.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  }
+}

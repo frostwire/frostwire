@@ -46,6 +46,12 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
         ("start", of::<Envelope<StartReport>>()),
         ("stop", of::<Envelope<StopReport>>()),
         ("status", of::<Envelope<StatusReport>>()),
+        (
+            "budget",
+            of::<Envelope<crate::engine::accounting::Report>>(),
+        ),
+        ("stats", of::<Envelope<crate::engine::accounting::Report>>()),
+        ("seeds", of::<Envelope<TransfersReport>>()),
         ("download", of::<Envelope<DownloadReport>>()),
         ("transfers", of::<Envelope<TransfersReport>>()),
         ("show", of::<Envelope<Transfer>>()),
@@ -126,6 +132,10 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
         ("update", of::<Envelope<crate::update::UpdateReport>>()),
         ("version", of::<Envelope<VersionReport>>()),
     ];
+    titled(entries)
+}
+
+fn titled(entries: Vec<(&str, serde_json::Value)>) -> BTreeMap<String, serde_json::Value> {
     entries
         .into_iter()
         .map(|(name, mut schema)| {

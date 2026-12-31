@@ -179,6 +179,8 @@ pub enum Request {
         /// The id or a unique prefix.
         id: String,
     },
+    /// Lifetime accounting and budget status.
+    Accounting,
     /// Resumes a transfer (auto-management back on).
     Resume {
         /// The id or a unique prefix.

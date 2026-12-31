@@ -123,10 +123,19 @@ fn wait_listed(home: &TestHome, ids: &[&str]) {
     );
 }
 
+fn legacy_home() -> TestHome {
+    let home = TestHome::new();
+    let path = frostwire::paths::Home::at(home.path());
+    let mut s = frostwire::settings::Settings::load(&path).unwrap();
+    s.icebridge.share_seeding = None;
+    s.save(&path).unwrap();
+    home
+}
+
 #[test]
 fn public_seeds_are_listed_while_they_seed() {
     let visitor = Visitor::new();
-    let home = TestHome::new();
+    let home = legacy_home();
     home.start();
     home.mesh_key(1);
     let folder = tempfile::tempdir().unwrap();
@@ -163,7 +172,12 @@ fn public_seeds_are_listed_while_they_seed() {
     home.ok(&["settings", "set", "icebridge.share_seeding", "off"]);
     wait_listed(&home, &[]);
     assert_eq!(status(&home)["shared"], json!([]));
+    home.ok(&["limit", &public, "--publish"]);
+    wait_listed(&home, &[&public]);
+    home.ok(&["limit", &public, "--no-publish"]);
+    wait_listed(&home, &[]);
     home.ok(&["settings", "set", "icebridge.share_seeding", "on"]);
+    home.ok(&["limit", &public, "--publish"]);
     wait_listed(&home, &[&public]);
 
     home.ok(&["network", &public, "i2p"]);
@@ -173,7 +187,7 @@ fn public_seeds_are_listed_while_they_seed() {
 
 #[test]
 fn nothing_is_listed_before_the_person_was_told() {
-    let home = TestHome::new();
+    let home = legacy_home();
     home.start();
     home.mesh_key(2);
     home.ok(&["icebridge", "start", "--local"]);

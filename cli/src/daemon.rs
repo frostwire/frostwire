@@ -125,6 +125,7 @@ fn handle(engine: &Engine, mesh: &crate::mesh::Mesh, request: Request) -> Reply 
                 engine.set_seeding(&id, &seeding)
             }
         })),
+        Request::Accounting => to(engine.accounting_report()),
         Request::List => to(engine.list()),
         Request::Get { id } => to(engine.get(&id)),
         Request::Settle { id } => to(engine.settle(&id)),
@@ -333,7 +334,7 @@ fn watch_node(
                 mesh.sync(engine.vpn_blocked());
                 if Instant::now() >= seeds_at {
                     seeds_at = Instant::now() + SEEDS_CHECK_INTERVAL;
-                    mesh.list_seeds(|| engine.open_seeds());
+                    mesh.list_seeds(|default| engine.open_seeds(default));
                 }
             }));
             std::thread::sleep(NODE_CHECK_INTERVAL);

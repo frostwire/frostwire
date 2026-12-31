@@ -146,6 +146,12 @@ pub enum StopReason {
     Time,
     /// It is not to be seeded (`--no-seed`, or `seeding` off).
     NoSeed,
+    /// Upload threshold reached.
+    Bytes,
+    /// Enough other seeds are available.
+    Swarm,
+    /// The preservation period ended.
+    Deadline,
 }
 
 impl StopReason {
@@ -160,6 +166,9 @@ impl StopReason {
             StopReason::Ratio => "seed ratio reached",
             StopReason::Time => "seed time limit reached",
             StopReason::NoSeed => "not seeding",
+            StopReason::Bytes => "upload budget reached",
+            StopReason::Swarm => "enough other seeds",
+            StopReason::Deadline => "preservation period ended",
         }
     }
 }
@@ -190,6 +199,19 @@ pub enum Choice<T> {
 /// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Overrides {
+    /// Upload threshold in bytes, including uploads during download. Zero disables it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<u64>,
+    /// Whether to automatically list this public seed on IceBridge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish: Option<bool>,
+    /// Desired number of other seeds. Zero disables swarm-aware seeding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_seeds: Option<u32>,
+    /// End of preservation, in Unix seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline: Option<u64>,
+
     /// Its own ratio limit ([`Ratio::UNLIMITED`] for none).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed_ratio: Option<Ratio>,
@@ -209,6 +231,22 @@ pub struct Overrides {
 /// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SeedOptions {
+    /// Refuse duplicate adds without changing the existing transfer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub new_only: bool,
+    /// Upload threshold in bytes, including uploads during download. Zero disables it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<u64>,
+    /// Whether to automatically list this public seed on IceBridge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish: Option<bool>,
+    /// Desired number of other seeds. Zero disables swarm-aware seeding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_seeds: Option<u32>,
+    /// End of preservation, in Unix seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline: Option<u64>,
+
     /// `--seed-ratio`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ratio: Option<Choice<Ratio>>,
@@ -238,7 +276,7 @@ impl SeedOptions {
 
 impl Overrides {
     /// Applies `change`; `--no-seed` forgets own limits, and a limit of its own means the
-    /// transfer is seeded again. Returns whether anything was asked.
+    /// transfer is seeded again. Returns whether the limits were touched.
     ///
     /// ```
     /// use frostwire::seeding::{Choice, Overrides, SeedOptions};
@@ -247,6 +285,7 @@ impl Overrides {
     /// assert_eq!((own.no_seed, own.seed_time), (None, Some(60)));
     /// ```
     pub fn apply(&mut self, change: &SeedOptions) -> bool {
+        let listing = self.publish;
         if change.defaults {
             *self = Overrides::default();
         }
@@ -258,6 +297,10 @@ impl Overrides {
         } else if change.no_seed == Some(false) {
             self.no_seed = Some(false);
         }
+        self.publish = change.publish.or(listing);
+        self.bytes = change.bytes.or(self.bytes);
+        self.min_seeds = change.min_seeds.or(self.min_seeds);
+        self.deadline = change.deadline.or(self.deadline);
         if let Some(ratio) = change.ratio {
             self.seed_ratio = match ratio {
                 Choice::Default => None,
@@ -270,12 +313,17 @@ impl Overrides {
                 Choice::Set(t) => Some(t),
             };
         }
-        if matches!(change.ratio, Some(Choice::Set(_)))
+        if change.bytes.is_some()
+            || matches!(change.ratio, Some(Choice::Set(_)))
             || matches!(change.time, Some(Choice::Set(_)))
         {
             self.no_seed = self.no_seed.filter(|n| !n);
         }
-        !change.is_empty()
+        !SeedOptions {
+            publish: None,
+            ..*change
+        }
+        .is_empty()
     }
 }
 
@@ -318,7 +366,7 @@ impl Policy {
         if waived {
             return Policy::default();
         }
-        let has_own = own.seed_ratio.is_some() || own.seed_time.is_some();
+        let has_own = own.seed_ratio.is_some() || own.seed_time.is_some() || own.bytes.is_some();
         let global_no_seed = !published && !global.seeding && !has_own;
         let no_seed = own.no_seed.unwrap_or(global_no_seed);
         if no_seed {
@@ -355,6 +403,48 @@ pub fn verdict(policy: Policy, wanted: u64, uploaded: u64, seeded: Duration) -> 
     } else {
         None
     }
+}
+
+/// Applies byte, time and preservation limits before extending a ratio for a rare swarm.
+/// Unknown tracker counts never extend a ratio. Preservation with no known seeds remains
+/// active within its byte and wall-clock limits.
+///
+/// ```
+/// use frostwire::seeding::{Overrides,StopReason,stopping_reason};
+/// let own = Overrides { min_seeds:Some(2), ..Overrides::default() };
+/// assert_eq!(stopping_reason(Some(StopReason::Ratio),0,0,false,own,Some(1),0),None);
+/// ```
+#[must_use]
+pub fn stopping_reason(
+    reason: Option<StopReason>,
+    time_limit: u64,
+    seeded: u64,
+    over_bytes: bool,
+    own: Overrides,
+    other_seeds: Option<u32>,
+    now: u64,
+) -> Option<StopReason> {
+    if reason == Some(StopReason::NoSeed) {
+        return reason;
+    }
+    if own.deadline.is_some_and(|end| now >= end) {
+        return Some(StopReason::Deadline);
+    }
+    if over_bytes {
+        return Some(StopReason::Bytes);
+    }
+    if let (Some(min), Some(other)) = (own.min_seeds.filter(|n| *n > 0), other_seeds) {
+        if own.deadline.is_some() && other >= min {
+            return Some(StopReason::Swarm);
+        }
+        if other < min
+            && reason == Some(StopReason::Ratio)
+            && (time_limit == 0 || seeded < time_limit)
+        {
+            return None;
+        }
+    }
+    reason
 }
 
 /// Counts, for one transfer, the bytes uploaded and the time spent seeding, across restarts:
@@ -432,7 +522,25 @@ impl Meter {
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts in the transfer JSON contract"
+)]
 pub struct Sharing {
+    /// Configured automatic listing preference. Actual visibility depends on eligibility and the node.
+    pub automatic_listing: bool,
+    /// The session is paused for an upload budget.
+    pub budget_blocked: bool,
+    /// At least one seeding limit has been explicitly set for this transfer.
+    pub custom_limits: bool,
+    /// Upload threshold, including uploads during download.
+    pub byte_limit: Option<u64>,
+    /// Per-transfer automatic listing choice. Null inherits the node setting.
+    pub publish: Option<bool>,
+    /// Desired number of other seeds, when set.
+    pub min_seeds: Option<u32>,
+    /// Preservation end time, in Unix seconds.
+    pub deadline: Option<u64>,
     /// Bytes uploaded, ever (also while downloading).
     pub uploaded_bytes: u64,
     /// `uploaded_bytes` over the wanted bytes, `null` while those are unknown or zero.

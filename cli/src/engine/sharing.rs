@@ -41,11 +41,14 @@ pub(super) fn is_complete(s: &TorrentStatus) -> bool {
 }
 
 pub(super) struct Seeds {
+    pub(super) budget_blocked: AtomicBool,
     records: Arc<Records>,
     snapshots: Arc<ResumeWatch>,
     settings: Arc<Mutex<Settings>>,
     /// Whether VPN-Drop protection holds the session, so nothing is being seeded.
     pub(super) vpn_blocked: Arc<AtomicBool>,
+    // Only swarm-paused transfers have a next tracker refresh.
+    refresh: Mutex<HashMap<String, Instant>>,
     meters: Mutex<HashMap<String, Metered>>,
     /// Held while deciding to stop and while a person resumes or changes limits.
     gate: Mutex<()>,
@@ -59,10 +62,12 @@ impl Seeds {
         vpn_blocked: Arc<AtomicBool>,
     ) -> Self {
         Seeds {
+            budget_blocked: AtomicBool::new(false),
             records,
             snapshots,
             settings,
             vpn_blocked,
+            refresh: Mutex::default(),
             meters: Mutex::default(),
             gate: Mutex::new(()),
         }
@@ -104,7 +109,12 @@ impl Seeds {
     }
 
     /// What `id` uploaded and seeded so far, without counting any time.
-    fn totals(&self, record: &super::Record, id: &str, s: &TorrentStatus) -> (u64, Duration) {
+    pub(super) fn totals(
+        &self,
+        record: &super::Record,
+        id: &str,
+        s: &TorrentStatus,
+    ) -> (u64, Duration) {
         let mut meter = self
             .meters()
             .get(id)
@@ -139,7 +149,8 @@ impl Seeds {
         let seeding = is_complete(s)
             && s.error.is_empty()
             && !s.flags.contains(TorrentFlags::PAUSED)
-            && !self.vpn_blocked.load(Ordering::SeqCst);
+            && !self.vpn_blocked.load(Ordering::SeqCst)
+            && !self.budget_blocked.load(Ordering::SeqCst);
         m.meter.observe(total, now, seeding);
         let current = (m.meter.uploaded(), millis(m.meter.seeded()));
         let due = now.saturating_duration_since(m.saved_at) >= SAVE_EVERY;
@@ -157,6 +168,10 @@ impl Seeds {
     /// Forgets the meter of a removed transfer.
     pub(super) fn forget(&self, id: &str) {
         self.meters().remove(id);
+        self.refresh
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(id);
     }
 
     /// Counts what `h` did up to `now`, writing it to the record when `save`.
@@ -182,14 +197,26 @@ impl Seeds {
         // Paused by hand (or for I2P) is left alone; queued ones still count as running.
         let by_hand =
             s.flags.contains(TorrentFlags::PAUSED) && !s.flags.contains(TorrentFlags::AUTO_MANAGED);
-        if by_hand || !is_complete(&s) || self.vpn_blocked.load(Ordering::SeqCst) {
+        if !is_complete(&s) {
             return;
         }
         let Some(record) = self.records.read(&id) else {
             return;
         };
-        let wanted = u64::try_from(s.total_wanted).unwrap_or(0);
-        if let Some(reason) = verdict(self.policy(&record), wanted, uploaded, seeded) {
+        let reason = self.decision(&record, &s, uploaded, seeded);
+        if by_hand {
+            if record.stop_reason == Some(StopReason::Swarm)
+                && !record.i2p_hold
+                && !self.vpn_blocked.load(Ordering::SeqCst)
+                && !self.budget_blocked.load(Ordering::SeqCst)
+                && (record.network != crate::network::NetworkMode::I2pOnly
+                    || self.settings().i2p.enabled)
+            {
+                self.revisit(h, &id, reason, now.unwrap_or_else(Instant::now));
+            }
+            return;
+        }
+        if let Some(reason) = reason {
             self.stop(h, &id, reason, now.unwrap_or_else(Instant::now));
         }
     }
@@ -200,8 +227,64 @@ impl Seeds {
         let id = s.info_hash.to_hex();
         let record = self.records.read(&id)?;
         let (uploaded, seeded) = self.totals(&record, &id, &s);
+        self.decision(&record, &s, uploaded, seeded)
+    }
+
+    fn byte_limit(&self, r: &super::Record) -> Option<u64> {
+        if r.seed_waived {
+            return None;
+        }
+        r.seeding
+            .bytes
+            .or_else(|| (!r.published).then(|| self.settings().seed_bytes_limit))
+            .filter(|v| *v > 0)
+    }
+
+    fn decision(
+        &self,
+        r: &super::Record,
+        s: &TorrentStatus,
+        uploaded: u64,
+        seeded: Duration,
+    ) -> Option<StopReason> {
+        let policy = self.policy(r);
         let wanted = u64::try_from(s.total_wanted).unwrap_or(0);
-        verdict(self.policy(&record), wanted, uploaded, seeded)
+        let reason = verdict(policy, wanted, uploaded, seeded);
+        let other_seeds = u32::try_from(s.num_complete)
+            .ok()
+            .map(|n| n.saturating_sub(u32::from(!s.flags.contains(TorrentFlags::PAUSED))));
+        crate::seeding::stopping_reason(
+            reason,
+            policy.time_secs,
+            seeded.as_secs(),
+            self.byte_limit(r).is_some_and(|v| uploaded >= v),
+            r.seeding,
+            other_seeds,
+            super::now_secs(),
+        )
+    }
+
+    // Caller holds the gate. A manual pause clears Swarm and cannot be undone here.
+    fn revisit(&self, h: &TorrentHandle, id: &str, reason: Option<StopReason>, now: Instant) {
+        if reason == Some(StopReason::Swarm) {
+            let mut refresh = self.refresh.lock().unwrap_or_else(PoisonError::into_inner);
+            let next = refresh.entry(id.to_string()).or_insert(now);
+            if now >= *next {
+                *next = now + Duration::from_mins(15);
+                drop(refresh);
+                let _ = h.scrape_tracker(-1);
+            }
+        } else if reason.is_some() {
+            self.records.update(id, |r| r.stop_reason = reason);
+        } else if self.snapshots.invalidate(h).is_ok()
+            && h.set_flags(TorrentFlags::AUTO_MANAGED).is_ok()
+            && h.resume().is_ok()
+        {
+            self.records.update(id, |r| {
+                r.paused = false;
+                r.stop_reason = None;
+            });
+        }
     }
 
     fn stop(&self, h: &TorrentHandle, id: &str, reason: StopReason, now: Instant) {
@@ -254,7 +337,23 @@ impl Seeds {
         #[expect(clippy::cast_precision_loss, reason = "a ratio for people")]
         let ratio = (t.total_bytes > 0).then_some(uploaded as f64 / t.total_bytes as f64);
         t.stop_reason = record.stop_reason;
+        let own = record.seeding;
         t.sharing = Sharing {
+            automatic_listing: own
+                .publish
+                .or(self.settings().icebridge.share_seeding)
+                .unwrap_or(true),
+            budget_blocked: self.budget_blocked.load(Ordering::SeqCst),
+            custom_limits: own.seed_ratio.is_some()
+                || own.seed_time.is_some()
+                || own.bytes.is_some()
+                || own.no_seed.is_some()
+                || own.min_seeds.is_some()
+                || own.deadline.is_some(),
+            byte_limit: self.byte_limit(&record),
+            min_seeds: record.seeding.min_seeds.filter(|n| *n > 0),
+            publish: record.seeding.publish,
+            deadline: record.seeding.deadline,
             uploaded_bytes: uploaded,
             ratio,
             seeding_seconds: seeded.as_secs(),

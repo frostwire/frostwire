@@ -20,4 +20,6 @@ fuzz_target!(|data: &[u8]| {
     }
     let _ = serde_json::from_slice::<Settings>(rest);
     let _ = frostwire::units::parse_bool(&value);
+    let _ = frostwire::settings::parse_budget(&value);
+    let _ = serde_json::from_slice::<frostwire::engine::accounting::Ledger>(rest);
 });

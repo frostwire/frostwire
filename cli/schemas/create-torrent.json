@@ -260,6 +260,13 @@
           "description": "What it uploaded, how long it seeded and the limits that apply to it.",
           "$ref": "#/$defs/Sharing",
           "default": {
+            "automatic_listing": false,
+            "budget_blocked": false,
+            "custom_limits": false,
+            "byte_limit": null,
+            "publish": null,
+            "min_seeds": null,
+            "deadline": null,
             "uploaded_bytes": 0,
             "ratio": null,
             "seeding_seconds": 0,
@@ -372,6 +379,21 @@
           "description": "It is not to be seeded (`--no-seed`, or `seeding` off).",
           "type": "string",
           "const": "no_seed"
+        },
+        {
+          "description": "Upload threshold reached.",
+          "type": "string",
+          "const": "bytes"
+        },
+        {
+          "description": "Enough other seeds are available.",
+          "type": "string",
+          "const": "swarm"
+        },
+        {
+          "description": "The preservation period ended.",
+          "type": "string",
+          "const": "deadline"
         }
       ]
     },
@@ -379,6 +401,59 @@
       "description": "How a transfer is sharing, as every transfer command reports it.\n\n```\nlet s = frostwire::seeding::Sharing::default();\nassert!(s.ratio.is_none() && !s.no_seed);\n```",
       "type": "object",
       "properties": {
+        "automatic_listing": {
+          "description": "Configured automatic listing preference. Actual visibility depends on eligibility and the node.",
+          "type": "boolean",
+          "default": false
+        },
+        "budget_blocked": {
+          "description": "The session is paused for an upload budget.",
+          "type": "boolean",
+          "default": false
+        },
+        "custom_limits": {
+          "description": "At least one seeding limit has been explicitly set for this transfer.",
+          "type": "boolean",
+          "default": false
+        },
+        "byte_limit": {
+          "description": "Upload threshold, including uploads during download.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "default": null
+        },
+        "publish": {
+          "description": "Per-transfer automatic listing choice. Null inherits the node setting.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "min_seeds": {
+          "description": "Desired number of other seeds, when set.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "deadline": {
+          "description": "Preservation end time, in Unix seconds.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "default": null
+        },
         "uploaded_bytes": {
           "description": "Bytes uploaded, ever (also while downloading).",
           "type": "integer",
