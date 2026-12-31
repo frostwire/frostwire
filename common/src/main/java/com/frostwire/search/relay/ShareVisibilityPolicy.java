@@ -36,10 +36,20 @@ public interface ShareVisibilityPolicy {
     }
   }
 
+  /**
+   * Finds what may be announced now, for one announcement. A policy that has to search a list for
+   * each hash overrides this to build the set in one pass (see {@link #catalog}).
+   */
   default Catalog publiclySharedHashes() {
     return new Catalog(null, this);
   }
 
+  /**
+   * Returns {@code policy} with a scan that finds all the shared hashes in one pass.
+   *
+   * @param policy answers for a single hash
+   * @param scan runs once for each announcement
+   */
   static ShareVisibilityPolicy catalog(ShareVisibilityPolicy policy, Supplier<Catalog> scan) {
     return new ShareVisibilityPolicy() {
       @Override

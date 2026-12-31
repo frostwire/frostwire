@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: frostwire/icebridge-rs
-          ref: 47422974c7633bb71ea95fc9878ce0d4f59350d4
+          ref: 11fea1329cf840dfbe6a11bf11de5c3c908941ec
           path: icebridge-rs
       - name: Native build dependencies
         run: sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update && sudo apt-get install -y cmake libboost-dev libssl-dev
