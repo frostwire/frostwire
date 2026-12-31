@@ -19,7 +19,10 @@
 package com.frostwire.android.gui.views;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -32,13 +35,17 @@ import android.view.MotionEvent;
 import android.view.View;
 import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.bittorrent.PiecePriorities;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowSystemClock;
 
 /** The Pieces tab's hive, drawn with Android's real graphics. */
 @RunWith(RobolectricTestRunner.class)
@@ -48,6 +55,56 @@ public class HexHiveViewTest {
   static final int WIDTH = 480;
   static final int HEIGHT = 640;
   private static final int FULL = 0xff33b5e5;
+
+  /** An unchanged refresh reuses the bitmap, even with a different adapter. */
+  @Test
+  public void onlyPieceChangesAndResizesReplaceTheBitmap() throws Exception {
+    HexHiveView<Void> view = newView();
+    Bitmap first = refresh(view, new Adapter(900, piece -> false));
+    assertTrue(shadowOf(view).wasInvalidated());
+    shadowOf(view).clearWasInvalidated();
+    assertSame(first, refresh(view, new Adapter(900, piece -> false)));
+    assertFalse(shadowOf(view).wasInvalidated());
+
+    Adapter adapter = new Adapter(900, piece -> piece == 42);
+    Bitmap downloaded = refresh(view, adapter);
+    assertNotSame(first, downloaded);
+    assertEquals(FULL, pixelAt(view, downloaded, 42));
+
+    adapter.marks = piece -> piece == 43 ? PiecePriorities.MARK_HIGH : PiecePriorities.MARK_NONE;
+    Bitmap marked = refresh(view, adapter);
+    assertNotSame(downloaded, marked);
+    assertEquals(HexHiveView.HIGH_PRIORITY_COLOR, pixelAt(view, marked, 43));
+
+    view.layout(0, 0, HEIGHT, WIDTH);
+    Bitmap resized = refresh(view, adapter);
+    assertNotSame(marked, resized);
+    assertEquals(HEIGHT, resized.getWidth());
+    assertEquals(WIDTH, resized.getHeight());
+    assertEquals(HexHiveView.HIGH_PRIORITY_COLOR, pixelAt(view, resized, 43));
+  }
+
+  @Test
+  public void throttledResizeKeepsHitsAndSelectionOnTheRenderedPiece() throws Exception {
+    HexHiveView<Void> view = newView();
+    Adapter adapter = new Adapter(900, piece -> false);
+    Bitmap first = refresh(view, adapter);
+    Point center = new Point();
+    assertTrue(view.pieceCenter(400, center));
+
+    view.layout(0, 0, HEIGHT, WIDTH);
+    Future<Void> previous = view.lastRender();
+    view.updateData(adapter);
+    assertSame(previous, view.lastRender());
+    assertSame(first, view.renderedBitmap());
+    assertEquals(400, view.pieceAt(center.x, center.y));
+
+    view.setSelectedPiece(400);
+    Bitmap frame = Bitmap.createBitmap(HEIGHT, WIDTH, Bitmap.Config.ARGB_8888);
+    view.draw(new Canvas(frame));
+    assertEquals(HexHiveView.SELECTED_COLOR, frame.getPixel(center.x, center.y));
+    assertEquals(HexHiveView.SELECTED_COLOR, pixelAt(view, frame, 400));
+  }
 
   @Test
   public void everyPieceIsDrawn() throws Exception {
@@ -67,11 +124,12 @@ public class HexHiveViewTest {
     }
   }
 
+  /** Checks hit testing across grid sizes. */
   @Test
-  public void aPointMapsToThePieceWhoseCubeItIsIn() {
+  public void aPointMapsToThePieceWhoseCubeItIsIn() throws Exception {
     for (int pieces : new int[] {1, 7, 40, 600, 1500, 5000}) {
       HexHiveView<Void> view = newView();
-      view.updateData(new Adapter(pieces, piece -> false));
+      refresh(view, new Adapter(pieces, piece -> false));
       Point center = new Point();
       Point next = new Point();
       assertTrue(view.pieceCenter(0, center));
@@ -105,10 +163,11 @@ public class HexHiveViewTest {
     assertEquals(-1, view.pieceAt(10, 10));
   }
 
+  /** Only a tap selects a piece and notifies the listener. */
   @Test
-  public void aTapSelectsThePieceUnderItAndADragDoesNot() {
+  public void aTapSelectsThePieceUnderItAndADragDoesNot() throws Exception {
     HexHiveView<Void> view = newView();
-    view.updateData(new Adapter(100, piece -> false));
+    refresh(view, new Adapter(100, piece -> false));
     List<Integer> tapped = new ArrayList<>();
     view.setOnPieceTapListener(tapped::add);
     Point center = new Point();
@@ -192,18 +251,23 @@ public class HexHiveViewTest {
     return view;
   }
 
-  /** Renders the hive on its background thread and draws the view the way the screen would. */
-  static Bitmap render(HexHiveView<Void> view, HexHiveView.HexDataAdapter<Void> adapter)
-      throws InterruptedException {
-    // updateData drops a render less than 100 ms after the previous one
-    Thread.sleep(110);
+  private static Bitmap refresh(HexHiveView<Void> view, HexHiveView.HexDataAdapter<Void> adapter)
+      throws Exception {
+    Future<Void> previous = view.lastRender();
+    ShadowSystemClock.advanceBy(Duration.ofMillis(101));
     view.updateData(adapter);
-    long deadline = System.currentTimeMillis() + 10_000;
-    while (!view.ready()) {
-      assertTrue("the hive was never rendered", System.currentTimeMillis() < deadline);
-      Thread.sleep(10);
-    }
+    Future<Void> render = view.lastRender();
+    assertNotSame("refresh was throttled", previous, render);
+    render.get(10, TimeUnit.SECONDS);
     shadowOf(Looper.getMainLooper()).idle();
+    assertTrue(view.ready());
+    return view.renderedBitmap();
+  }
+
+  /** Renders the hive on its background thread and draws the view the way the screen would. */
+  private static Bitmap render(HexHiveView<Void> view, HexHiveView.HexDataAdapter<Void> adapter)
+      throws Exception {
+    refresh(view, adapter);
     Bitmap bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
     view.draw(new Canvas(bitmap));
     return bitmap;

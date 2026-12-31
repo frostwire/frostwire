@@ -27,6 +27,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.MotionEvent;
@@ -39,16 +40,17 @@ import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.PiecePriorities;
 import com.frostwire.concurrent.concurrent.ExecutorsHelper;
 import com.frostwire.util.Logger;
-import com.frostwire.util.TaskThrottle;
+import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 
 /**
  * Draws a honeycomb of hexagonal cubes, one per piece of a torrent: downloaded pieces are filled
  * with the "full" color, the others with the "empty" color, or red or orange when they are set to
  * skip or to high priority. The grid is sized to fit all the pieces in the view's padded area. The
- * hive is rendered into a bitmap on a dedicated two thread executor, throttled to once per 100 ms,
- * and then invalidated on the UI thread; the selected piece is drawn directly over it. Colors come
- * from the {@code hexhive_*} XML attributes.
+ * hive is rendered in the background when its pieces or size change. The selected piece is drawn
+ * directly over it. Colors come from the {@code hexhive_*} XML attributes.
  *
  * @param <T> type of the data the {@link HexDataAdapter} is refreshed with
  * @author aldenml
@@ -57,16 +59,11 @@ import java.util.concurrent.ExecutorService;
  */
 public class HexHiveView<T> extends View {
   private static final Logger LOG = Logger.getLogger(HexHiveView.class);
-  // Dedicated 2-threaded executor for HexHiveView rendering
-  // Allows parallel rendering without blocking sequential handler queues
-  private static ExecutorService hexHiveRenderExecutor;
+  private static final ExecutorService RENDER_EXECUTOR =
+      ExecutorsHelper.newFixedSizeThreadPool(2, "HexHiveView-Renderer");
 
-  private static ExecutorService getHexHiveRenderExecutor() {
-    if (hexHiveRenderExecutor == null) {
-      hexHiveRenderExecutor = ExecutorsHelper.newFixedSizeThreadPool(2, "HexHiveView-Renderer");
-    }
-    return hexHiveRenderExecutor;
-  }
+  private CompletableFuture<Void> render = CompletableFuture.completedFuture(null);
+  private long nextRenderTime;
 
   static final int SKIPPED_COLOR = 0xffe53935;
   static final int HIGH_PRIORITY_COLOR = 0xffffb74d;
@@ -118,15 +115,34 @@ public class HexHiveView<T> extends View {
 
   private Paint bitmapPaint;
   private Paint hexagonBorderPaint;
-  private CubePaint emptyHexPaint;
-  private CubePaint fullHexPaint;
-
-  /** Pieces not downloaded yet set to Don't Download (red) or High (orange), like on desktop. */
-  private CubePaint skippedHexPaint;
-
-  private CubePaint highPriorityHexPaint;
+  private static final byte EMPTY = 0;
+  private static final byte FULL = 1;
+  private static final byte SKIPPED = 2;
+  private static final byte HIGH_PRIORITY = 3;
+  private final CubePaint[] paints = new CubePaint[4];
   private DrawingProperties DP;
-  private volatile Bitmap compressedBitmap;
+  private volatile RenderedHive hive;
+
+  private static final class RenderedHive {
+    final Bitmap bitmap;
+    final byte[] kinds;
+    final DrawingProperties layout;
+
+    RenderedHive(Bitmap bitmap, byte[] kinds, DrawingProperties layout) {
+      this.bitmap = bitmap;
+      this.kinds = kinds;
+      this.layout = layout;
+    }
+  }
+
+  Future<Void> lastRender() {
+    return render;
+  }
+
+  Bitmap renderedBitmap() {
+    RenderedHive current = hive;
+    return current == null ? null : current.bitmap;
+  }
 
   private static float getHexWidth(float sideLength) {
     return (float) (Math.sqrt(3) * sideLength);
@@ -236,8 +252,8 @@ public class HexHiveView<T> extends View {
    *     (padding, past a row's last cube, below the last row, or no layout yet)
    */
   public int pieceAt(float x, float y) {
-    DrawingProperties dp = DP;
-    return dp != null ? dp.pieceAt(x, y) : -1;
+    RenderedHive current = hive;
+    return current != null ? current.layout.pieceAt(x, y) : -1;
   }
 
   @Override
@@ -294,7 +310,7 @@ public class HexHiveView<T> extends View {
    * that {@link #pieceAt} and {@link #pieceCenter} give meaningful answers.
    */
   public boolean ready() {
-    return DP != null && compressedBitmap != null;
+    return hive != null;
   }
 
   /**
@@ -303,11 +319,11 @@ public class HexHiveView<T> extends View {
    * @return false, leaving {@code out} alone, when there's no layout yet or no such piece
    */
   public boolean pieceCenter(int piece, Point out) {
-    DrawingProperties dp = DP;
-    if (dp == null || piece < 0 || piece >= dp.numHexs) {
+    RenderedHive current = hive;
+    if (current == null || piece < 0 || piece >= current.layout.numHexs) {
       return false;
     }
-    dp.centerOf(piece, out);
+    current.layout.centerOf(piece, out);
     return true;
   }
 
@@ -317,30 +333,24 @@ public class HexHiveView<T> extends View {
     hexagonBorderPaint.setStyle(Paint.Style.STROKE);
     hexagonBorderPaint.setColor(borderColor);
     hexagonBorderPaint.setStrokeWidth(0);
-    emptyHexPaint = new CubePaint(emptyColor, 10);
-    fullHexPaint = new CubePaint(fullColor, 20);
-    // Normal and Low keep the empty cube's color
-    skippedHexPaint = new CubePaint(SKIPPED_COLOR, 20);
-    highPriorityHexPaint = new CubePaint(HIGH_PRIORITY_COLOR, 20);
+    paints[EMPTY] = new CubePaint(emptyColor, 10);
+    paints[FULL] = new CubePaint(fullColor, 20);
+    paints[SKIPPED] = new CubePaint(SKIPPED_COLOR, 20);
+    paints[HIGH_PRIORITY] = new CubePaint(HIGH_PRIORITY_COLOR, 20);
   }
 
   @Override
   protected void onDraw(@NonNull Canvas canvas) {
-    // see asyncDraw to see how compressedBitmap is created (in a background thread)
-    // once that thread is done, it posts an invalidate call on the UI's handler loop.
-    if (compressedBitmap != null) {
-      canvas.drawBitmap(compressedBitmap, 0, 0, bitmapPaint);
+    RenderedHive current = hive;
+    if (current != null) {
+      canvas.drawBitmap(current.bitmap, 0, 0, bitmapPaint);
+      drawSelectedPiece(canvas, current.layout);
     }
-    drawSelectedPiece(canvas);
   }
 
   /** Drawn over the rendered hive, so selecting a piece needs no new render. */
-  private void drawSelectedPiece(Canvas canvas) {
-    DrawingProperties dp = DP;
-    if (dp == null
-        || compressedBitmap == null
-        || selectedPiece < 0
-        || selectedPiece >= dp.numHexs) {
+  private void drawSelectedPiece(Canvas canvas, DrawingProperties dp) {
+    if (selectedPiece < 0 || selectedPiece >= dp.numHexs) {
       return;
     }
     dp.centerOf(selectedPiece, selectionShapes.center);
@@ -360,48 +370,52 @@ public class HexHiveView<T> extends View {
   }
 
   /**
-   * Re-renders the hive from the adapter's current state. Call on the UI thread. Does nothing until
-   * the view has a size. The first call with a size fixes the grid layout from the adapter's total
-   * count. The drawing runs on a background executor (at most once every 100 ms; calls inside that
-   * window are dropped) and the view is invalidated on the UI thread when it is done. Cubes get 3D
-   * shading only up to 600 pieces.
+   * Checks the pieces on a background thread at most once every 100 ms. Redraws only when the piece
+   * colors or view size change. Call on the UI thread.
    *
-   * @param hexDataAdapter the pieces to draw; null is ignored once a layout exists
+   * @param hexDataAdapter the pieces to draw, ignored if null or the view has no size
    */
   public void updateData(HexDataAdapter<T> hexDataAdapter) {
-    int canvasWidth = getWidth();
-    int canvasHeight = getHeight();
-
-    if (DP == null && canvasHeight > 0 && canvasWidth > 0 && hexDataAdapter != null) {
+    int width = getWidth();
+    int height = getHeight();
+    if (width <= 0 || height <= 0 || hexDataAdapter == null) {
+      return;
+    }
+    int count = hexDataAdapter.getTotalHexagonsCount();
+    if (DP == null
+        || DP.numHexs != count
+        || DP.end.x != width - getPaddingRight()
+        || DP.end.y != height - getPaddingBottom()) {
       DP =
           new DrawingProperties(
-              hexDataAdapter,
+              count,
               hexagonBorderPaint.getStrokeWidth(),
               getPaddingLeft(),
               getPaddingTop(),
-              canvasWidth - getPaddingRight(),
-              canvasHeight - getPaddingBottom());
+              width - getPaddingRight(),
+              height - getPaddingBottom());
     }
-    if (DP == null) {
-      // not ready yet (perhaps during animation or rotation)
+    long now = SystemClock.uptimeMillis();
+    if (now < nextRenderTime || hexDataAdapter.getFullHexagonsCount() < 0) {
       return;
     }
-    if (hexDataAdapter != null
-        && hexDataAdapter.getFullHexagonsCount() >= 0
-        && canvasWidth > 0
-        && canvasHeight > 0) {
-      // Use dedicated 2-threaded HexHiveView executor for background drawing.
-      // This prevents blocking the single-threaded MISC handler when rendering large hexagons.
-      // Throttle to 100ms minimum to prevent excessive redraws during piece downloading.
-      if (TaskThrottle.isReadyToSubmitTask("HexHiveView::updateData", 100)) {
-        getHexHiveRenderExecutor()
-            .execute(
-                () -> {
-                  asyncDraw(canvasWidth, canvasHeight, hexDataAdapter);
-                  SystemUtils.postToUIThread(this::invalidate);
+    nextRenderTime = now + 100;
+    DrawingProperties layout = DP;
+    // Chain this view's renders in submission order, even after a failed render.
+    render =
+        render
+            .<Void>handleAsync(
+                (ignored, failure) -> {
+                  asyncDraw(width, height, layout, hexDataAdapter);
+                  return null;
+                },
+                RENDER_EXECUTOR)
+            .whenComplete(
+                (ignored, failure) -> {
+                  if (failure != null) {
+                    LOG.error("HexHiveView render failed", failure);
+                  }
                 });
-      }
-    }
   }
 
   /**
@@ -443,10 +457,7 @@ public class HexHiveView<T> extends View {
     }
   }
 
-  /**
-   * The base color of a cube and its darker left and lighter top faces. Never changed once made: a
-   * render can run while another one, or the UI thread, draws with the same paints.
-   */
+  /** The base color of a cube and its darker left and lighter top faces. */
   private static final class CubePaint {
     final Paint base;
     final Paint dark;
@@ -475,10 +486,7 @@ public class HexHiveView<T> extends View {
     }
   }
 
-  /**
-   * The point and path objects one drawing reuses for every cube, so drawing allocates nothing per
-   * cube. Each drawing has its own: two renders may overlap on the render threads.
-   */
+  /** The render thread and the selection overlay each reuse their own shapes. */
   private static final class Shapes {
     final Point center = new Point(-1, -1);
     final Point corner = new Point(-1, -1);
@@ -527,13 +535,7 @@ public class HexHiveView<T> extends View {
 
     private final int oddRowCount;
 
-    @SuppressWarnings("rawtypes")
-    DrawingProperties(
-        HexDataAdapter adapter, float hexBorderWidth, int left, int top, int right, int bottom) {
-      if (adapter == null) {
-        throw new RuntimeException(
-            "check your logic, you need a data adapter before calling initDrawingProperties");
-      }
+    DrawingProperties(int count, float hexBorderWidth, int left, int top, int right, int bottom) {
       // The canvas can paint the entire view, if padding has been defined,
       // we won't draw outside the padded area.
       /*
@@ -551,7 +553,7 @@ public class HexHiveView<T> extends View {
        Drawing area height
       */
       int height = dimensions.height();
-      numHexs = adapter.getTotalHexagonsCount();
+      numHexs = count;
       hexSideLength = getHexagonSideLength(width, height, numHexs);
       hexHeight = getHexHeight(hexSideLength) + 2 * hexBorderWidth;
       hexWidth = getHexWidth(hexSideLength) + (2 * hexBorderWidth);
@@ -631,40 +633,44 @@ public class HexHiveView<T> extends View {
     }
   }
 
-  @SuppressWarnings("rawtypes")
-  private void asyncDraw(int canvasWidth, int canvasHeight, HexDataAdapter adapter) {
-    try {
-      // with DP we don't need to think about padding offsets. We just use DP numbers for our
-      // calculations
-      boolean drawCubes = DP.numHexs <= 600;
-      Bitmap bitmap = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888);
-      Canvas canvas = new Canvas(bitmap);
-      Shapes shapes = new Shapes();
-      // every piece: the hive is sized for all of them, a piece left out is a hole in the hive
-      for (int pieceIndex = 0; pieceIndex < DP.numHexs; pieceIndex++) {
-        DP.centerOf(pieceIndex, shapes.center);
-        drawHexagon(
-            DP, shapes, canvas, hexagonBorderPaint, paintFor(adapter, pieceIndex), drawCubes);
-      }
-      compressedBitmap = bitmap;
-    } catch (Exception e) {
-      LOG.error("asyncDraw failed with exception: " + e.getMessage(), e);
+  private void asyncDraw(
+      int width, int height, DrawingProperties layout, HexDataAdapter<T> adapter) {
+    byte[] kinds = new byte[layout.numHexs];
+    for (int piece = 0; piece < kinds.length; piece++) {
+      kinds[piece] = kindFor(adapter, piece);
     }
+    RenderedHive current = hive;
+    if (current != null
+        && current.bitmap.getWidth() == width
+        && current.bitmap.getHeight() == height
+        && Arrays.equals(current.kinds, kinds)) {
+      return;
+    }
+
+    Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+    Canvas canvas = new Canvas(bitmap);
+    Shapes shapes = new Shapes();
+    boolean drawCubes = kinds.length <= 600;
+    for (int piece = 0; piece < kinds.length; piece++) {
+      layout.centerOf(piece, shapes.center);
+      drawHexagon(layout, shapes, canvas, hexagonBorderPaint, paints[kinds[piece]], drawCubes);
+    }
+    hive = new RenderedHive(bitmap, kinds, layout);
+    SystemUtils.postToUIThread(this::invalidate);
   }
 
   /** A downloaded piece is full whatever its priority, the others are tinted by it. */
-  @SuppressWarnings("rawtypes")
-  private CubePaint paintFor(HexDataAdapter adapter, int piece) {
+  private static byte kindFor(HexDataAdapter<?> adapter, int piece) {
     if (adapter.isFull(piece)) {
-      return fullHexPaint;
+      return FULL;
     }
     switch (adapter.priorityMark(piece)) {
       case PiecePriorities.MARK_SKIP:
-        return skippedHexPaint;
+        return SKIPPED;
       case PiecePriorities.MARK_HIGH:
-        return highPriorityHexPaint;
+        return HIGH_PRIORITY;
       default:
-        return emptyHexPaint;
+        return EMPTY;
     }
   }
 
