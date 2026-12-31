@@ -120,14 +120,24 @@ The object behind `transfers`, `show`, `pause`, `resume` and `download.transfer`
 | `error` | string | present only when there is one |
 | `network` | string | `mixed`, `i2p` or `clearnet` |
 | `download_limit`, `upload_limit` | integer | the transfer's own rate limits, 0 for none |
-| `stop_reason` | string | present only when a seeding limit paused it: `ratio`, `time` or `no_seed`. Without it a `paused` transfer was paused by a person or for I2P |
+| `stop_reason` | string | present when a policy paused it, one of `ratio`, `time`, `no_seed`, `bytes`, `swarm` or `deadline`. Without it a `paused` transfer was paused by a person or for I2P |
 | `sharing` | object | upload, seeding time and the limits that apply, below |
 
 `sharing` holds `uploaded_bytes` (ever, also while downloading), `ratio` (`uploaded_bytes` over
 `total_bytes`, `null` while that is 0), `seeding_seconds`, `ratio_limit` and
 `time_limit_seconds` (`null` for none), `no_seed`, and `published` (made with
 `create-torrent --seed`, which global limits leave alone). The limits are the ones that apply to
-this transfer, after its own choices; a transfer resumed by hand past a limit reports none.
+this transfer after its overrides. The nullable `byte_limit` counts all uploaded payload bytes.
+`min_seeds` is the desired count of other seeds. `deadline` is Unix time in seconds.
+`publish` is the automatic listing override (null inherits the setting). `automatic_listing` is the resolved preference for eligible seeds. Check
+`icebridge.status` for actual listings. `custom_limits` indicates transfer overrides and
+`budget_blocked` a session held for its upload budget. `seeds` returns the same structure as `transfers`.
+`preserve` returns a `download`-shaped report. An ordinary resume past a limit returns
+`conflict` unless the limits are changed.
+
+`budget` and `stats` include lifetime upload, download, ratio and seeding time, UTC daily
+and monthly usage and allowances in bytes, and `blocked` for a session held by its budget.
+Allowances of zero are unlimited. Counters are sampled and may overshoot.
 
 A transfer is complete when its state is `finished` or `seeding`, or when it has a `stop_reason`
 and `progress` is 1. `download --wait` succeeds in all three cases, and so does
@@ -145,6 +155,11 @@ of a stop is a `state` event to `paused` whose `transfer.stop_reason` says why.
 
 The settings `seed_ratio_limit` (a number, 0 for none), `seed_time_limit` (seconds, 0 for none)
 and `seeding` (boolean) give the defaults.
+
+With `--seeding-events`, `--until-stopped` or `--until-ratio`, watch emits additional
+seeding transitions and includes the last transfer snapshot for a single ID. A stop can
+return any policy reason above, `paused`, `error`, `removed` or `timeout`. A requested
+observational ratio returns `ratio_target`. It does not modify the transfer.
 
 ## Agent recipes
 

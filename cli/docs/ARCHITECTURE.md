@@ -120,6 +120,19 @@ is checked. Every operation is a short libtorrent call.
   minutes while they grow, and on pause, stop and shutdown), because libtorrent's own counters live in
   fast resume, which a crash loses; the larger of the two is used. A crash or a kill can lose up to 10
   minutes of them. Records are read from the disk once and then kept in memory.
+  A plain resume keeps the policy. Raising limits or waiving them requires an explicit
+  choice. A low tracker seed count can defer a ratio stop, but cannot waive a time,
+  byte or deadline stop. Only a swarm pause is eligible for automatic reconsideration.
+- **Upload budgets** (`src/engine/accounting.rs` and `src/engine/limits.rs`). The engine
+  records payload counter deltas and transfer baselines together in `accounting.json`.
+  Removing a transfer retains its contribution. Samples count toward the UTC day and
+  month in which the engine observed them. A budget hold pauses the entire session,
+  including downloads, and clearing it still respects VPN protection. Traffic between
+  samples can exceed the allowance.
+- **Preservation** (`src/app/preserve.rs`). A new transfer starts with automatic listing
+  disabled and stops at completion. If requested, the client checks the single file
+  against a supplied SHA-256 before enabling bounded seeding. BitTorrent may still
+  upload pieces during the download.
 
 ## Crash and freeze reports
 
@@ -176,7 +189,10 @@ between operations.
 The node uses the same 20-bit identity format as desktop. A separate
 DHT socket advertises the UDP port under the peers and relays topics. The service sends
 capabilities and keyword digests, forwards signed searches and answers from the explicit
-index. It never serves raw metainfo or an unrestricted catalog. Requests consume the
+index and eligible public seeds. On a fresh home, `src/setup.rs` keeps automatic
+listing off unless chosen. Transfer publication overrides take precedence over that
+preference. Private, I2P-only and paused transfers cannot be automatically listed.
+The node never serves raw metainfo or an unrestricted catalog. Requests consume the
 service event queue serially and match the signed nonce before constructing hash-only
 magnets. The CLI merges those results with the selected web engines.
 

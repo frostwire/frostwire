@@ -23,7 +23,7 @@ fw --json settings path
 fw schema download
 ```
 
-If `data.running` is false and the task needs the engine, run `fw start`. Leave a running engine alone when finished. Stopping it interrupts other transfers. Use the same `--home` or `FW_HOME` throughout. Keep daemon tokens and identity files private.
+If `data.running` is false and the task needs the engine, run `fw --json start`. Leave a running engine alone when finished. Stopping it interrupts other transfers. Use the same `--home` or `FW_HOME` throughout. Keep daemon tokens and identity files private.
 
 If `fw start` returns `data.notice`, show it to the person: fw sends anonymous crash reports, and `fw settings set reports off` stops them. Leave that choice to them.
 
@@ -35,20 +35,40 @@ Examples use quoted shell variables for values you supply. Treat names, links an
 
 ```sh
 fw --json search --limit 5 big buck bunny
-fw --json download "$MAGNET" --wait --timeout 600
+fw --json download "$MAGNET" --no-seed --no-publish --wait --timeout 600
 fw --json transfers
 fw --json show "$ID"
 fw --json files "$ID"
 fw --json watch "$ID" --until-complete --timeout 120
 ```
 
-Choose a torrent from `data.results` and use its `magnet`. Keep the returned `data.transfer.id`. `watch --until-complete` also ends, with exit status 0, when the transfer's state is `error` or it is removed: check `data.reason` for `complete`. When the state is `error`, read `transfer.error`: if the disk is full, free some space and use `fw resume`. After a timeout check transfers before retrying. For a video result use its URL with `fw video`. Use `fw get` for a direct HTTP(S) file. These web operations are separate from BitTorrent network selection.
+For a current release, prefer the publisher's torrent. A top search result can be years out of date. Check the release and architecture before choosing a magnet. Keep the returned `data.transfer.id`. `watch --until-complete` also ends, with exit status 0, when the transfer's state is `error` or it is removed: check `data.reason` for `complete`. When the state is `error`, read `transfer.error`: if the disk is full, free some space and use `fw resume`. After a timeout check transfers before retrying. For a video result use its URL with `fw video`. Use `fw get` for a direct HTTP(S) file. These web operations are separate from BitTorrent network selection.
 
 By default payloads go to `~/Downloads/FrostWire` and torrent metadata to `~/Downloads/Torrents`. Use `--dir` to override the payload destination. Inspect file paths before changing priorities. Get explicit authorization before deleting data, changing global settings or sharing files publicly.
 
+## Choose and report sharing
+
+If the person only asks for a download, use the example above. Explain that pieces may upload
+during download. If they require zero upload, stop and clarify before using BitTorrent.
+To give back one copy with a time ceiling, use `--seed-ratio 1 --seed-time 24h --no-publish`.
+Ask before enabling unlimited seeding, public listings or changing global budgets.
+Inspect `data.transfer.sharing` and `stop_reason` and report the limits, whether it still seeds,
+and any listing in `fw --json icebridge status`. Use `fw pause` to keep files and stop a transfer.
+A stop for `swarm` can resume automatically. An explicit manual pause cancels that behavior.
+
+```sh
+fw --json seeds --active
+fw --json budget
+fw --json watch "$ID" --until-stopped --timeout 600
+```
+
+A timeout ends observation only. An upload threshold can overshoot between checks.
+With permission to preserve a file, use `fw preserve` with finite duration and byte limits
+and a publisher SHA-256 when available. It waits for completion. Check the final state.
+
 ## Publish and find a listing with IceBridge
 
-The node is on by default and starts with the engine: it discovers peers through the Mainline DHT and forwards queries. Peers can see queries, shared names and the person's IP address and UDP port. It is not covered by I2P; with VPN-Drop protection on it waits for the VPN. `fw icebridge stop` turns it off for good; do that, or turn it back on, only when the person asks. Public torrents that are being seeded are listed for peers to find and browse (`data.seeding`); private, paused and I2P only ones never are. When the person wants to seed without that, run `fw settings set icebridge.share_seeding off`. Share only with permission. `data.waiting` in the status says why a node is not running.
+The node is on by default and starts with the engine: it discovers peers through the Mainline DHT and forwards queries. Peers can see queries, shared names and the person's IP address and UDP port. It is not covered by I2P; with VPN-Drop protection on it waits for the VPN. `fw icebridge stop` turns it off for good; do that, or turn it back on, only when the person asks. Eligible public seeds can be listed when automatic listing is enabled (`data.seeding`); private, paused and I2P only ones never are. Use `--no-publish` for a single transfer. Check for separate manual listings. Share only with permission. `data.waiting` in the status says why a node is not running.
 
 ```sh
 fw --json icebridge start
@@ -131,17 +151,66 @@ Download a magnet link, an info hash, a .torrent URL or a .torrent file
 ```text
 fw download [OPTIONS] <SOURCE>
   <SOURCE>  A magnet link, an http(s) URL of a .torrent, a .torrent file, or a bare info hash (40 or 64 hex digits, or 32 base32 characters). A bare hash carries no trackers: its file list and peers come from the DHT, so rare torrents can take a while
-  -d, --dir <DIR>           Save into this folder instead of the `save_dir` setting [alias: --save-dir]
-      --peer <HOST:PORT>    Connect to this peer right away (host:port); repeat for more
-      --paused              Add it paused
-  -w, --wait                Wait until the download finishes, showing progress
-      --timeout <SECONDS>   With --wait: give up after this many seconds (exit status 9)
-      --only <PATTERN>      Download only the files matching this pattern (`*.mkv`, `Season 1/*`); repeat for more. For a magnet it applies when the file list arrives
-      --sequential          Download pieces in order, to play the file while it downloads
-      --network <NETWORK>   The networks it may use: mixed, i2p (only) or clearnet (only). Default: the `i2p.default_network` setting (mixed). I2P only requires a local torrent or magnet, not an HTTP URL
-      --seed-ratio <RATIO>  Stop seeding at this share ratio, uploaded over wanted size (1.5, unlimited). Default: the `seed_ratio_limit` setting
-      --seed-time <TIME>    Stop after seeding this long (30m, 12h, 7d, unlimited). Default: the `seed_time_limit` setting
-      --no-seed             Do not seed: stop as soon as the download is complete. Pieces are still uploaded to peers while it downloads, as BitTorrent does
+      --seed-bytes <SEED_BYTES>                    Upload threshold including uploads while downloading (5G, unlimited)
+      --publish                                    List this eligible seed on IceBridge
+      --no-publish                                 Exclude this seed from automatic IceBridge listings
+      --keep-if-seeds-below <KEEP_IF_SEEDS_BELOW>  Keep seeding past the ratio if fewer other seeds are known (0 disables)
+  -d, --dir <DIR>                                  Save into this folder instead of the `save_dir` setting [alias: --save-dir]
+      --peer <HOST:PORT>                           Connect to this peer right away (host:port); repeat for more
+      --paused                                     Add it paused
+  -w, --wait                                       Wait until the download finishes, showing progress
+      --timeout <SECONDS>                          With --wait: give up after this many seconds (exit status 9)
+      --only <PATTERN>                             Download only the files matching this pattern (`*.mkv`, `Season 1/*`); repeat for more. For a magnet it applies when the file list arrives
+      --sequential                                 Download pieces in order, to play the file while it downloads
+      --network <NETWORK>                          The networks it may use: mixed, i2p (only) or clearnet (only). Default: the `i2p.default_network` setting (mixed). I2P only requires a local torrent or magnet, not an HTTP URL
+      --seed-ratio <RATIO>                         Stop seeding at this share ratio, uploaded over wanted size (1.5, unlimited). Default: the `seed_ratio_limit` setting
+      --seed-time <TIME>                           Stop after seeding this long (30m, 12h, 7d, unlimited). Default: the `seed_time_limit` setting
+      --no-seed                                    Do not seed: stop as soon as the download is complete. Pieces are still uploaded to peers while it downloads, as BitTorrent does
+```
+
+### `fw preserve`
+
+Download and help preserve a torrent while other seeds are scarce
+
+```text
+fw preserve [OPTIONS] --min-seeds <MIN_SEEDS> --max-upload <MAX_UPLOAD> --duration <DURATION> <SOURCE>
+  <SOURCE>  A new magnet link, info hash, .torrent file or .torrent URL
+      --min-seeds <MIN_SEEDS>    Seed when fewer than this many other seeds are known
+      --max-upload <MAX_UPLOAD>  Upload budget including pieces sent while downloading (for example 100G)
+      --duration <DURATION>      Time from completion and optional verification, including pauses (for example 30d)
+      --sha256 <HASH>            Check this publisher SHA-256 before seeding. Requires a single-file torrent
+      --publish                  Also list this seed on IceBridge if public and eligible. Off by default
+  -d, --dir <DIR>                Where to save the download
+      --peer <HOST:PORT>         Connect directly to a peer. Repeat for more
+      --network <NETWORK>        Networks to use (mixed, i2p or clearnet)
+      --timeout <SECONDS>        Limit the download wait. On timeout the download continues without seeding at completion
+```
+
+### `fw seeds`
+
+Show seeding progress, limits and reasons for stopping
+
+```text
+fw seeds [OPTIONS]
+      --active     Only actively seeding transfers
+      --stopped    Only completed, paused transfers
+      --unlimited  Only transfers without seeding limits
+```
+
+### `fw stats`
+
+Show local lifetime BitTorrent contribution totals
+
+```text
+fw stats
+```
+
+### `fw budget`
+
+Show today's and this month's upload budgets (UTC)
+
+```text
+fw budget
 ```
 
 ### `fw transfers` · `ls`
@@ -175,8 +244,11 @@ fw pause <ID>
 Resume a paused transfer
 
 ```text
-fw resume <ID>
+fw resume [OPTIONS] <ID>
   <ID>  The transfer id, or a unique prefix of 4+ characters
+      --unlimited                Explicitly remove per-transfer seeding limits and resume
+      --seed-ratio <SEED_RATIO>  Set a new total share ratio target
+      --seed-time <SEED_TIME>    Set a new total seeding time
 ```
 
 ### `fw pause-all`
@@ -238,15 +310,19 @@ fw trackers [OPTIONS] <ID>
 Set a transfer's own speed and seeding limits (kept across restarts)
 
 ```text
-fw limit <--down <RATE>|--up <RATE>|--seed-ratio <RATIO>|--seed-time <TIME>|--no-seed|--seed|--seed-defaults> <ID>
+fw limit <--down <RATE>|--up <RATE>|--seed-ratio <RATIO>|--seed-time <TIME>|--no-seed|--seed|--seed-defaults|--seed-bytes <SEED_BYTES>|--publish|--no-publish|--keep-if-seeds-below <KEEP_IF_SEEDS_BELOW>> <ID>
   <ID>  The transfer id, or a unique prefix of 4+ characters
-      --down <RATE>         Download limit (500K, 2M, unlimited)
-      --up <RATE>           Upload limit (500K, 2M, unlimited)
-      --seed-ratio <RATIO>  Stop seeding at this share ratio (1.5, unlimited, or default for the setting)
-      --seed-time <TIME>    Stop after seeding this long (30m, 7d, unlimited, or default for the setting)
-      --no-seed             Do not seed it: stop once complete (pieces are still uploaded while downloading)
-      --seed                Seed it, even when the `seeding` setting is off
-      --seed-defaults       Forget its own seeding choices and follow the settings
+      --seed-bytes <SEED_BYTES>                    Upload threshold including uploads while downloading (5G, unlimited)
+      --publish                                    List this eligible seed on IceBridge
+      --no-publish                                 Exclude this seed from automatic IceBridge listings
+      --keep-if-seeds-below <KEEP_IF_SEEDS_BELOW>  Keep seeding past the ratio if fewer other seeds are known (0 disables)
+      --down <RATE>                                Download limit (500K, 2M, unlimited)
+      --up <RATE>                                  Upload limit (500K, 2M, unlimited)
+      --seed-ratio <RATIO>                         Stop seeding at this share ratio (1.5, unlimited, or default for the setting)
+      --seed-time <TIME>                           Stop after seeding this long (30m, 7d, unlimited, or default for the setting)
+      --no-seed                                    Do not seed it: stop once complete (pieces are still uploaded while downloading)
+      --seed                                       Seed it, even when the `seeding` setting is off
+      --seed-defaults                              Forget its own seeding choices and follow the settings
 ```
 
 ### `fw files`
@@ -286,9 +362,12 @@ Print an event each time a transfer is added, gets its metadata, changes state o
 ```text
 fw watch [OPTIONS] [ID]
   [ID]  Only this transfer (an id, or a unique prefix of 4+ characters)
-      --timeout <SECONDS>   Stop after this many seconds
-      --until-complete      Stop once the transfer finishes or its state is error (needs an id)
-      --interval <SECONDS>  Seconds between looks at the engine [default: 1]
+      --timeout <SECONDS>          Stop after this many seconds
+      --until-complete             Stop once the transfer finishes or its state is error (needs an id)
+      --until-stopped              Wait until paused, stopped, removed or failed
+      --until-ratio <UNTIL_RATIO>  Observe a positive ratio target without changing the transfer
+      --seeding-events             Include seeding lifecycle events
+      --interval <SECONDS>         Seconds between looks at the engine [default: 1]
 ```
 
 ### `fw network`

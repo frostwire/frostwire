@@ -38,6 +38,20 @@ The same native build dependencies apply. See the [API reference](https://docs.f
 
 Installing an update is always your choice. Once a day, a published `fw` asks GitHub whether a newer version exists; `fw status`, and once a day any command on a terminal, then tell you how to update. `fw settings set update_check off` turns that off, and with VPN-Drop protection it waits for the VPN. Run `fw update --check` to compare versions on GitHub. Run `fw update` or `fw upgrade` to download a newer stable build, verify its size and SHA-256 digest, and replace the executable. Restart a running engine separately with `fw stop` and `fw start` when convenient.
 
+## First run
+
+Run `fw` in a terminal to choose how you share, or start with `fw start` and answer
+the same two questions before the engine starts. Choose whether to seed after completion,
+then whether IceBridge peers may browse your public seeds. Review both choices before saving.
+Press Enter to stop at completion and leave automatic listing off, or `q` to cancel.
+Existing homes keep their settings.
+
+Scripts, redirected commands and `--json` never prompt. A fresh unattended start or initial
+settings write uses a ratio of 1.0 or 24 hours, whichever comes first, with automatic listings
+off. These are also the CLI reset defaults. IceBridge discovery is independent.
+Use `fw settings list` to check the choices. To stop at completion on all new downloads,
+run `fw settings set seeding off`. BitTorrent still uploads pieces during download.
+
 ## A session
 
 ```text
@@ -105,13 +119,13 @@ too.
 
 ## Seeding limits
 
-A finished download seeds until you pause or remove it, unless a limit says otherwise. All are
-off by default.
+A finished download stops at the first applicable limit. A transfer with no limits seeds until paused or removed.
 
 | Setting | Per transfer (`fw download`, `fw limit`) | Stops the transfer |
 |---|---|---|
 | `seed_ratio_limit` | `--seed-ratio R` | once it uploaded R times the size of the wanted files |
 | `seed_time_limit` | `--seed-time 30m`, `12h`, `7d` | after it seeded that long |
+| `seed_bytes_limit` | `--seed-bytes 5G` | once its cumulative upload reaches the threshold |
 | `seeding off` | `--no-seed` | as soon as it is complete |
 
 - A transfer's own value replaces the global one, also with `unlimited`; `fw limit <id>
@@ -120,12 +134,51 @@ off by default.
 - Pieces are still uploaded to peers while a download runs, as BitTorrent does; that upload
   counts towards the ratio. Seeding time counts only while it seeds, not while paused or while
   the engine is off.
-- A stopped transfer is `paused` with `stop_reason` (`ratio`, `time` or `no_seed`) and stays so
-  across restarts. `fw resume <id>` seeds it without limits from then on, until you set one
-  again; `fw resume-all` leaves it stopped. Raising the limit that stopped it with `fw limit`, or
+- A stopped transfer is `paused` with a `stop_reason`. Limits survive restarts.
+  `fw resume <id>` respects the current policy. Raise a target with
+  `fw resume <id> --seed-ratio 2` or explicitly clear limits with
+  `fw resume <id> --unlimited`. `fw resume-all` leaves policy stops alone. Raising the limit that stopped it with `fw limit`, or
   choosing more of its files, starts it again. Changing a setting does not.
 - The global limits never stop what you publish with `fw create-torrent --seed`; a limit you set
   on that transfer does.
+
+### Track contributions and bound traffic
+
+```sh
+fw seeds --active                 # also --stopped or --unlimited
+fw stats                          # cumulative totals, including removed transfers
+fw settings set upload_budget_daily 10G
+fw settings set upload_budget_monthly 200G
+fw budget
+fw watch c12f --until-stopped --timeout 600
+fw watch c12f --until-ratio 1.5 --timeout 600
+```
+
+Watching a ratio only observes it. Use `fw limit` to make the engine stop there.
+Byte thresholds count BitTorrent uploads during the download too. A transfer's threshold
+stops seeding once the download finishes. A daily or monthly budget pauses the entire
+BitTorrent session, including downloads and intentional seeds, until both UTC windows
+have room again. VPN protection still applies. Checks are periodic, so traffic can
+exceed a threshold between samples. These are payload counters, not ISP billing totals.
+The local `accounting.json` stores counters and active transfer hashes. Removing a
+transfer preserves its contribution. A crash can lose changes since the last checkpoint.
+
+### Preserve a scarce file
+
+```sh
+fw preserve ./model.torrent --min-seeds 5 --max-upload 100G --duration 30d
+```
+
+Use a new transfer. Add `--sha256 HASH` to verify a single file against a trusted publisher
+digest before enabling seeding. A mismatch leaves it stopped. A timeout leaves the download
+configured to stop at completion. Automatic listing requires `--publish` for this command.
+The duration starts after download and optional verification and includes pauses and downtime.
+When a tracker reports enough other seeds, fw pauses and periodically checks again. Counts
+are estimates and can be stale. With no estimate, preservation continues within its limits.
+
+For a regular download, `--keep-if-seeds-below 3` extends the ratio target only when
+a tracker indicates a shortage. Set a time or byte limit to bound that extension.
+With unknown availability, ordinary ratio limits still apply.
 
 ## For scripts and AI agents
 
@@ -170,14 +223,18 @@ fw --json icebridge status
 ```
 
 The node announces your IP address and UDP port, forwards other peers' searches, and your
-`fw search` goes to the peers too; they can see queries and shared names. Peers can also find
+`fw search` goes to the peers too; they can see queries and shared names. If automatic listings are enabled, peers can also find
 and browse the public torrents you seed: name, size, file count and hash. Private, paused and
-I2P only transfers are never listed. `fw start` says so once, before anything is listed. To list
-nothing you seed:
+I2P only transfers are never listed. `fw start` says so once, before anything is listed. To disable inherited automatic listings:
 
 ```sh
 fw settings set icebridge.share_seeding off
+fw limit c12f --no-publish
+fw limit b34d --publish
 ```
+
+A transfer's own choice overrides this setting. A manual listing from `fw icebridge share`
+is independent. Use `fw icebridge unshare` to withdraw it. Other peers may have cached it.
 
 IceBridge uses its own sockets, separate from BitTorrent's,
 so I2P does not cover it:
