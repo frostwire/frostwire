@@ -26,16 +26,18 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import com.frostwire.search.relay.FilesJson;
 import com.frostwire.search.relay.LocalIndex;
+import com.frostwire.search.relay.LocalIndexQuery;
 import com.frostwire.search.relay.LocalSharedTorrent;
 import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Android implementation of {@link LocalIndex} backed by {@link SQLiteDatabase} with FTS5 full-text
@@ -359,24 +361,18 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
   @Override
   public List<LocalSharedTorrent> search(String query, int limit) {
     ensureOpen();
-    if (query == null || query.trim().isEmpty()) {
-      return new ArrayList<>();
-    }
-    if (query.length() > 256) {
+    if (query != null && query.length() > 256) {
       query = query.substring(0, 256);
     }
-    int cap = Math.max(1, limit);
-    if (fts5Available) {
-      return searchFts5(query, cap);
-    }
-    return searchLike(query, cap);
-  }
-
-  private List<LocalSharedTorrent> searchFts5(String query, int cap) {
-    String ftsQuery = sanitizeFtsQuery(query);
-    if (ftsQuery.isEmpty()) {
+    LocalIndexQuery parsed = new LocalIndexQuery(query);
+    if (parsed.words().isEmpty()) {
       return new ArrayList<>();
     }
+    int cap = Math.max(1, limit);
+    return fts5Available ? searchFts5(parsed.match(), cap) : searchLike(parsed.words(), cap);
+  }
+
+  private List<LocalSharedTorrent> searchFts5(String ftsQuery, int cap) {
     List<LocalSharedTorrent> out = new ArrayList<>();
     HashSet<String> seen = new HashSet<>();
     synchronized (db) {
@@ -503,12 +499,25 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     }
   }
 
-  private List<LocalSharedTorrent> searchLike(String query, int cap) {
-    String sanitized = sanitizeLikeQuery(query);
-    if (sanitized.isEmpty()) {
-      return new ArrayList<>();
+  private List<LocalSharedTorrent> searchLike(Set<String> words, int cap) {
+    // Even at one word per input character, 2 * 256 + 1 bindings fit SQLite's old limit of 999.
+    String[] torrentArgs = new String[2 * words.size() + 1];
+    String[] fileArgs = new String[words.size() + 1];
+    int i = 0;
+    for (String word : words) {
+      String pattern = "%" + word + "%";
+      torrentArgs[2 * i] = pattern;
+      torrentArgs[2 * i + 1] = pattern;
+      fileArgs[i++] = pattern;
     }
-    String pattern = "%" + sanitized + "%";
+    torrentArgs[2 * i] = String.valueOf(cap);
+    fileArgs[i] = String.valueOf(cap);
+    String torrentWhere =
+        String.join(
+            " AND ",
+            Collections.nCopies(words.size(), "(LOWER(name) LIKE ? OR LOWER(tags) LIKE ?)"));
+    String fileWhere =
+        String.join(" AND ", Collections.nCopies(words.size(), "LOWER(file_path) LIKE ?"));
     List<LocalSharedTorrent> out = new ArrayList<>();
     HashSet<String> seen = new HashSet<>();
     synchronized (db) {
@@ -518,10 +527,10 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
               + "added_at, last_seen_at, last_published_at "
               + "FROM "
               + TABLE
-              + " WHERE LOWER(name) LIKE ? ESCAPE '\\' OR LOWER(tags) LIKE ? ESCAPE '\\' "
-              + "ORDER BY last_seen_at DESC LIMIT ?";
-      try (Cursor c =
-          db.rawQuery(torrentSql, new String[] {pattern, pattern, String.valueOf(cap)})) {
+              + " WHERE "
+              + torrentWhere
+              + " ORDER BY last_seen_at DESC LIMIT ?";
+      try (Cursor c = db.rawQuery(torrentSql, torrentArgs)) {
         while (c.moveToNext()) {
           LocalSharedTorrent t = readSummary(c).build();
           if (seen.add(t.infoHashHex())) {
@@ -529,7 +538,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
           }
         }
       } catch (Throwable e) {
-        LOG.warn("search (LIKE torrent-name) failed for query: " + sanitized, e);
+        LOG.warn("search (LIKE torrent-name) failed for query: " + words, e);
       }
       if (out.size() < cap) {
         // Distinct info_hash first so one torrent with many matching
@@ -542,10 +551,11 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
                 + "JOIN "
                 + FILES_TABLE
                 + " sf ON sf.torrent_rowid = s.rowid "
-                + "WHERE LOWER(sf.file_path) LIKE ? ESCAPE '\\' "
-                + "LIMIT ?";
+                + "WHERE "
+                + fileWhere
+                + " LIMIT ?";
         // As many as the limit, not as are missing: those found by name can be among them.
-        try (Cursor c = db.rawQuery(hashSql, new String[] {pattern, String.valueOf(cap)})) {
+        try (Cursor c = db.rawQuery(hashSql, fileArgs)) {
           while (c.moveToNext() && out.size() < cap) {
             String hash = c.getString(0);
             if (!seen.add(hash)) {
@@ -555,10 +565,10 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
             if (t == null) {
               continue;
             }
-            out.add(t.matchedFile(matchedLikeFile(hash, pattern)).build());
+            out.add(t.matchedFile(matchedLikeFile(hash, fileWhere, fileArgs)).build());
           }
         } catch (Throwable e) {
-          LOG.warn("search (LIKE file-path) failed for query: " + sanitized, e);
+          LOG.warn("search (LIKE file-path) failed for query: " + words, e);
         }
       }
     }
@@ -573,9 +583,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     String where =
         only.length == 0
             ? "1"
-            : "info_hash IN ("
-                + String.join(",", java.util.Collections.nCopies(only.length, "?"))
-                + ")";
+            : "info_hash IN (" + String.join(",", Collections.nCopies(only.length, "?")) + ")";
     List<String> args = new ArrayList<>(java.util.Arrays.asList(only));
     if (after != null) {
       where += " AND (last_seen_at, info_hash) < (?, ?)";
@@ -799,17 +807,21 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     return null;
   }
 
-  private String matchedLikeFile(String infoHashHex, String pattern) {
+  private String matchedLikeFile(String infoHashHex, String fileWhere, String[] fileArgs) {
     Long rowid = lookupRowid(infoHashHex);
     if (rowid == null) {
       return null;
     }
+    String[] args = fileArgs.clone();
+    args[args.length - 1] = String.valueOf(rowid);
     try (Cursor c =
         db.rawQuery(
             "SELECT file_path FROM "
                 + FILES_TABLE
-                + " WHERE torrent_rowid = ? AND LOWER(file_path) LIKE ? ESCAPE '\\' LIMIT 1",
-            new String[] {String.valueOf(rowid), pattern})) {
+                + " WHERE "
+                + fileWhere
+                + " AND torrent_rowid = ? LIMIT 1",
+            args)) {
       if (c.moveToFirst()) {
         return c.getString(0);
       }
@@ -906,66 +918,6 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
 
   private static String normalizeHex(String hex) {
     return hex == null ? "" : hex.toLowerCase();
-  }
-
-  /**
-   * Sanitize a free-form user query into a safe FTS5 MATCH expression. Keeps Unicode letters/digits
-   * (Character.isLetterOrDigit) so accented queries match the porter+unicode61 tokenizer; wraps
-   * each token in double quotes so FTS5 reserved words become literal text.
-   *
-   * <p><b>Safety note:</b> quoting is safe only because tokens contain letters/digits — no {@code
-   * "} or {@code *} can survive into them.
-   */
-  private static String sanitizeFtsQuery(String raw) {
-    if (raw == null) return "";
-    String lowered = raw.toLowerCase(Locale.ROOT);
-    StringBuilder clean = new StringBuilder(lowered.length());
-    for (int i = 0; i < lowered.length(); ) {
-      int cp = lowered.codePointAt(i);
-      if (Character.isLetterOrDigit(cp)) {
-        clean.appendCodePoint(cp);
-      } else {
-        clean.append(' ');
-      }
-      i += Character.charCount(cp);
-    }
-    String[] tokens = clean.toString().split("\\s+");
-    StringBuilder out = new StringBuilder();
-    boolean first = true;
-    for (String tok : tokens) {
-      if (tok.isEmpty()) continue;
-      if (!first) out.append(' ');
-      out.append('"').append(tok).append('"');
-      first = false;
-    }
-    return out.toString();
-  }
-
-  /**
-   * Sanitize a free-form query for use in a LIKE pattern.
-   *
-   * <p>Escapes LIKE wildcards ({@code %}, {@code _}) and the escape character ({@code \}) so that a
-   * remote peer cannot inject {@code %} to match the entire local index in a single query. Also
-   * strips control characters and caps the length.
-   *
-   * <p>The corresponding LIKE clause must use {@code ESCAPE '\\'}.
-   */
-  private static String sanitizeLikeQuery(String raw) {
-    if (raw == null) return "";
-    String lowered = raw.toLowerCase();
-    if (lowered.length() > 256) {
-      lowered = lowered.substring(0, 256);
-    }
-    StringBuilder out = new StringBuilder(lowered.length());
-    for (int i = 0; i < lowered.length(); i++) {
-      char ch = lowered.charAt(i);
-      if (ch == '%' || ch == '_' || ch == '\\') {
-        out.append('\\').append(ch);
-      } else if (ch >= ' ') {
-        out.append(ch);
-      }
-    }
-    return out.toString().trim();
   }
 
   private static final class DbHelper extends SQLiteOpenHelper {

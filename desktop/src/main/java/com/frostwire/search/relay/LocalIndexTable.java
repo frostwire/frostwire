@@ -749,7 +749,7 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
    */
   public List<LocalSharedTorrent> search(String query, int limit) {
     ensureOpen();
-    String ftsQuery = sanitizeFtsQuery(query);
+    String ftsQuery = new LocalIndexQuery(query).match();
     if (ftsQuery.isEmpty()) {
       return new ArrayList<>();
     }
@@ -1209,59 +1209,5 @@ public final class LocalIndexTable implements LocalIndex, AutoCloseable {
 
   private static String normalizeHex(String hex) {
     return hex == null ? "" : hex.toLowerCase(Locale.ROOT);
-  }
-
-  /**
-   * Sanitize a free-form user query into a safe FTS5 MATCH expression.
-   *
-   * <p>Rules:
-   *
-   * <ul>
-   *   <li>Lowercase with {@code Locale.ROOT} (locale-independent).
-   *   <li>Keep Unicode letters and digits ({@code Character.isLetterOrDigit}); replace everything
-   *       else (including underscore, dot, dash, slash) with a space so token boundaries match the
-   *       FTS5 unicode61 tokenizer, which also splits on non-alphanumeric characters. This
-   *       preserves accented and CJK queries.
-   *   <li>Split on whitespace, discard empty tokens.
-   *   <li>Wrap each remaining token in double quotes (phrase token) so FTS5 reserved words like
-   *       {@code OR}, {@code AND}, {@code NOT}, {@code NEAR} become literal text instead of
-   *       operators.
-   *   <li>Join with single space — FTS5 implicit AND.
-   *   <li>Return empty string if no usable tokens remain (caller treats as "no results", not as an
-   *       error).
-   * </ul>
-   *
-   * <p><b>Safety note:</b> Wrapping tokens in double quotes is safe because the preceding
-   * sanitization step keeps only letters and digits — there is no way for a {@code "}, {@code *},
-   * or any other FTS5 syntax character to survive into the quoted token. If the sanitization logic
-   * changes, this invariant must be preserved.
-   */
-  private static String sanitizeFtsQuery(String raw) {
-    if (raw == null) return "";
-    String lowered = raw.toLowerCase(Locale.ROOT);
-    StringBuilder clean = new StringBuilder(lowered.length());
-    for (int i = 0; i < lowered.length(); ) {
-      int cp = lowered.codePointAt(i);
-      if (Character.isLetterOrDigit(cp)) {
-        clean.appendCodePoint(cp);
-      } else {
-        // Replace any non-letter-or-digit (including underscore, dot,
-        // dash, slash) with a space so it acts as a token boundary
-        // — matching how FTS5's unicode61 tokenizer splits on the
-        // same characters.
-        clean.append(' ');
-      }
-      i += Character.charCount(cp);
-    }
-    String[] tokens = clean.toString().split("\\s+");
-    StringBuilder out = new StringBuilder();
-    boolean first = true;
-    for (String tok : tokens) {
-      if (tok.isEmpty()) continue;
-      if (!first) out.append(' ');
-      out.append('"').append(tok).append('"');
-      first = false;
-    }
-    return out.toString();
   }
 }

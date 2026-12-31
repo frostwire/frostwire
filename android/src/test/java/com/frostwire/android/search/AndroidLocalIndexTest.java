@@ -22,11 +22,14 @@ import android.database.sqlite.SQLiteDatabase;
 import com.frostwire.search.relay.LocalIndex;
 import com.frostwire.search.relay.LocalSharedTorrent;
 import com.frostwire.util.Hex;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -509,9 +512,80 @@ public class AndroidLocalIndexTest {
     assertEquals(32, r.publisherEd25519Pub().length);
   }
 
-  // Search tests use LIKE fallback in Robolectric (no FTS5 module).
-  // On real Android devices (API 26+) FTS5 is used with BM25 ranking.
-  // The LIKE fallback matches substrings case-insensitively.
+  // Robolectric and many Android releases lack FTS5 and use LIKE for substring matches.
+
+  /** A name must contain every word, in any position. */
+  @Test
+  public void search_requiresAllWordsInName() {
+    index.upsert(makeTorrent("both", "ubuntu-24.04-desktop.iso", 1, 1));
+    index.upsert(makeTorrent("one", "ubuntu desktop", 1, 1));
+
+    List<LocalSharedTorrent> results = index.search("ubuntu iso", 10);
+    assertEquals(1, results.size());
+    assertEquals("ubuntu-24.04-desktop.iso", results.get(0).name());
+  }
+
+  /** Each word can match either the name or the tags. */
+  @Test
+  public void search_combinesNameAndTags() {
+    index.upsert(makeTorrent("tag", "Ubuntu", 1, 1).toBuilder().tags("iso").build());
+
+    assertEquals(1, index.search("iso ubuntu", 10).size());
+  }
+
+  /** The displayed file must itself contain every word. */
+  @Test
+  public void search_requiresAllWordsInOneFile() {
+    String path = "images/ubuntu-24.04-desktop.iso";
+    index.upsert(makeTorrentWithFiles("both", "Pack", 20, fileList("ubuntu.txt", path)));
+    index.upsert(makeTorrentWithFiles("split", "Other", 20, fileList("ubuntu.txt", "debian.iso")));
+
+    List<LocalSharedTorrent> results = index.search("ubuntu iso", 10);
+    assertEquals(1, results.size());
+    assertEquals(path, results.get(0).matchedFile());
+  }
+
+  /** An ASCII I in a peer's query has the same meaning on a Turkish phone. */
+  @Test
+  public void search_ignoresTurkishDefaultLocale() {
+    Locale original = Locale.getDefault();
+    try {
+      Locale.setDefault(Locale.forLanguageTag("tr"));
+      index.upsert(makeTorrent("tr", "linux-iso", 1, 1));
+
+      assertEquals(1, index.search("LINUX ISO", 10).size());
+    } finally {
+      Locale.setDefault(original);
+    }
+  }
+
+  /** Times both LIKE searches at the query limit without a machine-dependent deadline. */
+  @Test
+  public void search_longestQueryWithDistinctWords() {
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; i < 128; i++) {
+      text.append((char) (0x4e00 + i)).append(' ');
+    }
+    String query = text.toString();
+    String path = query.replace(' ', '-');
+    index.upsert(makeTorrent("name", path, 1, 1));
+    // Make SQLite check the last word on every path.
+    String[] paths = new String[1000];
+    for (int i = 0; i < paths.length - 1; i++) {
+      paths[i] = path.substring(0, path.length() - 2) + i;
+    }
+    paths[paths.length - 1] = path;
+    index.upsert(makeTorrentWithFiles("file", "Pack", 10000, fileList(paths)));
+
+    Instant start = Instant.now();
+    List<LocalSharedTorrent> results = index.search(query, 10);
+    Duration elapsed = Duration.between(start, Instant.now());
+    System.out.println(
+        "LIKE search for 128 words across 1000 paths took " + elapsed.toMillis() + " ms");
+    assertEquals(2, results.size());
+    assertEquals(path, results.get(0).name());
+    assertEquals(path, results.get(1).matchedFile());
+  }
 
   @Test
   public void search_byTorrentName_returnsMatch() {
