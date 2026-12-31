@@ -66,6 +66,66 @@ class TransferDetailComponentTest {
   }
 
   @Test
+  void onlyTheRememberedCardIsBuiltAtStartupAndFirstVisitsAreCached() throws Exception {
+    String remembered = UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.getValue();
+    try {
+      UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.setValue("P");
+      TransferDetailComponent[] holder = new TransferDetailComponent[1];
+      SwingUtilities.invokeAndWait(
+          () -> holder[0] = new TransferDetailComponent(new MouseAdapter() {}));
+      SwingUtilities.invokeAndWait(
+          () -> {
+            Container cards = (Container) holder[0].getComponent(2);
+            assertEquals(1, cards.getComponentCount());
+            Component pieces = cards.getComponent(0);
+            assertTrue(pieces instanceof TransferDetailPieces && pieces.isVisible());
+            List<JToggleButton> buttons = new ArrayList<>();
+            collect(holder[0], buttons);
+            for (String tab : List.of("General", "Pieces")) {
+              buttons.stream()
+                  .filter(b -> tab.equals(b.getText()))
+                  .findFirst()
+                  .orElseThrow()
+                  .doClick(0);
+            }
+            assertEquals(2, cards.getComponentCount());
+            assertTrue(pieces.isVisible());
+          });
+    } finally {
+      UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.setValue(remembered);
+    }
+  }
+
+  @Test
+  void aClickBeforeTheRestoreEventSelectsTheRequestedCard() throws Exception {
+    String remembered = UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.getValue();
+    try {
+      UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.setValue("G");
+      TransferDetailComponent[] holder = new TransferDetailComponent[1];
+      SwingUtilities.invokeAndWait(
+          () -> {
+            holder[0] = new TransferDetailComponent(new MouseAdapter() {});
+            List<JToggleButton> buttons = new ArrayList<>();
+            collect(holder[0], buttons);
+            buttons.stream()
+                .filter(b -> "Pieces".equals(b.getText()))
+                .findFirst()
+                .orElseThrow()
+                .doClick(0);
+          });
+      SwingUtilities.invokeAndWait(
+          () -> {
+            Container cards = (Container) holder[0].getComponent(2);
+            assertEquals(1, cards.getComponentCount());
+            assertTrue(cards.getComponent(0) instanceof TransferDetailPieces);
+            assertEquals("P", UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.getValue());
+          });
+    } finally {
+      UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.setValue(remembered);
+    }
+  }
+
+  @Test
   void theFiveTabsSwitchTheDetailAndRememberTheLastOne() throws Exception {
     String remembered = UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.getValue();
     try {

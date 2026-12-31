@@ -56,16 +56,16 @@ public final class TransferDetailComponent extends JPanel implements RefreshList
   private JToggleButton peersButton;
   private JPanel detailComponentHolder;
   private HashMap<String, TransferDetailPanel> cardPanelMap;
-  private TransferDetailPanel currentComponent;
-  private BittorrentDownload selectedBittorrentDownload;
+  private volatile TransferDetailPanel currentComponent;
+  private volatile BittorrentDownload selectedBittorrentDownload;
   private final AtomicBoolean updateScheduled = new AtomicBoolean(false);
   private final RefreshCadence refreshCadence = new RefreshCadence();
 
   /**
    * Builds the header ("Transfer Detail" and a hide link), the General, Files, Pieces, Trackers and
    * Peers toggle buttons and the card holder, and registers for the GUI refresh ticks. The detail
-   * panels themselves are created in a later EDT event so the constructor stays short. Call on the
-   * EDT.
+   * holder restores the saved card in a later EDT event. Other cards are built on first use. Call
+   * on the EDT.
    *
    * @param hideDetailsActionListener mouse listener attached to the "hide" link
    */
@@ -114,26 +114,12 @@ public final class TransferDetailComponent extends JPanel implements RefreshList
     cardButtonMap.put(PIECES_CARD, piecesButton);
     cardButtonMap.put(TRACKERS_CARD, trackersButton);
     cardButtonMap.put(PEERS_CARD, peersButton);
-    // Defer detail component creation to avoid EDT violation
-    // Creating all detail components blocks EDT (>2 second EDT block)
+    // A click can arrive before this callback. Keep that selection if it did.
     SwingUtilities.invokeLater(
         () -> {
-          TransferDetailGeneral generalComponent;
-          detailComponentHolder.add(generalComponent = new TransferDetailGeneral(), GENERAL_CARD);
-          TransferDetailFiles filesComponent;
-          detailComponentHolder.add(filesComponent = new TransferDetailFiles(), FILES_CARD);
-          TransferDetailPieces piecesComponent;
-          detailComponentHolder.add(piecesComponent = new TransferDetailPieces(), PIECES_CARD);
-          TransferDetailTrackers trackersComponent;
-          detailComponentHolder.add(
-              trackersComponent = new TransferDetailTrackers(), TRACKERS_CARD);
-          TransferDetailPeers peersComponent;
-          detailComponentHolder.add(peersComponent = new TransferDetailPeers(), PEERS_CARD);
-          cardPanelMap.put(GENERAL_CARD, generalComponent);
-          cardPanelMap.put(FILES_CARD, filesComponent);
-          cardPanelMap.put(PIECES_CARD, piecesComponent);
-          cardPanelMap.put(TRACKERS_CARD, trackersComponent);
-          cardPanelMap.put(PEERS_CARD, peersComponent);
+          if (currentComponent != null) {
+            return;
+          }
           // Restore last selected tab
           String lastTransferSelected = UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.getValue();
           JToggleButton buttonToSelect = cardButtonMap.get(lastTransferSelected);
@@ -144,21 +130,6 @@ public final class TransferDetailComponent extends JPanel implements RefreshList
             generalButton.setSelected(true);
             showDetailComponent(GENERAL_CARD);
           }
-          // If a transfer was already selected before we finished initializing, update now
-          if (selectedBittorrentDownload != null && currentComponent != null) {
-            final BittorrentDownload btDownload = selectedBittorrentDownload;
-            final TransferDetailPanel panel = currentComponent;
-            BackgroundQueuedExecutorService.schedule(
-                () -> {
-                  try {
-                    panel.updateData(btDownload);
-                  } catch (Throwable e) {
-                    System.err.println("Error updating transfer details: " + e.getMessage());
-                  }
-                });
-          }
-          detailComponentHolder.revalidate();
-          detailComponentHolder.repaint();
         });
     return detailComponentHolder;
   }
@@ -190,16 +161,41 @@ public final class TransferDetailComponent extends JPanel implements RefreshList
   }
 
   private void showDetailComponent(final String cardName) {
-    CardLayout cardLayout = (CardLayout) detailComponentHolder.getLayout();
-    if (cardLayout != null) {
-      cardLayout.show(detailComponentHolder, cardName);
-      if (!cardPanelMap.containsKey(cardName)) {
-        throw new RuntimeException(
-            "showDetailComponent() - check your logic, cardName '" + cardName + "' not found");
-      }
-      UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.setValue(cardName);
-      currentComponent = cardPanelMap.get(cardName);
+    // Building all five cards in one startup event also loads the classes of hidden panels.
+    TransferDetailPanel panel = cardPanelMap.get(cardName);
+    if (panel == null) {
+      panel =
+          switch (cardName) {
+            case GENERAL_CARD -> addCard(cardName, new TransferDetailGeneral());
+            case FILES_CARD -> addCard(cardName, new TransferDetailFiles());
+            case PIECES_CARD -> addCard(cardName, new TransferDetailPieces());
+            case TRACKERS_CARD -> addCard(cardName, new TransferDetailTrackers());
+            case PEERS_CARD -> addCard(cardName, new TransferDetailPeers());
+            default -> throw new IllegalArgumentException("Unknown transfer detail card");
+          };
+      cardPanelMap.put(cardName, panel);
     }
+    ((CardLayout) detailComponentHolder.getLayout()).show(detailComponentHolder, cardName);
+    UISettings.LAST_SELECTED_TRANSFER_DETAIL_JPANEL.setValue(cardName);
+    currentComponent = panel;
+    BittorrentDownload selected = selectedBittorrentDownload;
+    if (selected != null) {
+      // Peers and Trackers finish setting up their tables in a queued EDT event.
+      SwingUtilities.invokeLater(
+          () -> {
+            if (currentComponent == cardPanelMap.get(cardName)
+                && selectedBittorrentDownload == selected) {
+              updateData(selected);
+            }
+          });
+    }
+  }
+
+  private <T extends JPanel & TransferDetailPanel> T addCard(String cardName, T card) {
+    detailComponentHolder.add(card, cardName);
+    detailComponentHolder.revalidate();
+    detailComponentHolder.repaint();
+    return card;
   }
 
   /**
