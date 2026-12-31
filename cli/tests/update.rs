@@ -397,7 +397,74 @@ fn a_cached_upgrade_never_appends_to_redirected_commands() {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
+fn terminal(home: &common::TestHome, answers: &str, args: &[&str]) -> String {
+    let out = assert_cmd::Command::new("python3")
+        .args([
+            "-c",
+            include_str!("common/terminal.py"),
+            answers,
+            env!("CARGO_BIN_EXE_fw"),
+        ])
+        .args(args)
+        .env("FW_HOME", home.path())
+        .env_remove("FW_JSON")
+        .env_remove("NO_COLOR")
+        .timeout(std::time::Duration::from_secs(30))
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    String::from_utf8_lossy(&out.stdout).replace('\r', "")
+}
+
+#[cfg(unix)]
+#[test]
+fn interactive_choices_and_download_preview_agree_with_the_transfer() {
+    let fresh = common::TestHome::bare();
+    let welcome = terminal(&fresh, "2\nn\ns\n", &[]);
+    assert!(
+        welcome.contains("Your choices") && welcome.contains("Ratio 1.0 or 24 hours"),
+        "{welcome}"
+    );
+    let settings =
+        frostwire::settings::Settings::load(&frostwire::paths::Home::at(fresh.path())).unwrap();
+    assert_eq!(settings.seed_ratio_limit.milli(), 1000);
+    assert_eq!(settings.icebridge.share_seeding, Some(false));
+
+    let home = common::TestHome::new();
+    home.start();
+    let id = "a".repeat(40);
+    let text = terminal(
+        &home,
+        "",
+        &[
+            "download",
+            &id,
+            "--paused",
+            "--seed-ratio",
+            "2",
+            "--seed-time",
+            "6h",
+            "--seed-bytes",
+            "5G",
+            "--no-publish",
+        ],
+    );
+    for part in [
+        "For a new download: ratio 2",
+        "automatic listings off",
+        "Pieces may upload",
+        "Seeding:",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    let report = home.ok(&["show", &id]);
+    assert_eq!(report["sharing"]["byte_limit"], 5_u64 << 30);
+    assert_eq!(report["sharing"]["time_limit_seconds"], 21600);
+    assert_eq!(report["sharing"]["automatic_listing"], false);
+}
+
+#[cfg(unix)]
 #[test]
 fn interactive_help_and_commands_repeat_the_cached_upgrade_on_a_terminal() {
     let home = common::TestHome::new();
@@ -405,18 +472,14 @@ fn interactive_help_and_commands_repeat_the_cached_upgrade_on_a_terminal() {
     assert!(refresh_with(&at, frostwire::logs::now_secs(), |_, _| Ok(
         listing("fw-v9.0.0")
     )));
-    let run = |args: &[&str]| {
-        let out = std::process::Command::new("/usr/bin/script")
-            .args(["-q", "/dev/null", env!("CARGO_BIN_EXE_fw"), "--home"])
-            .arg(home.path())
-            .args(args)
-            .env_remove("FW_JSON")
-            .env_remove("NO_COLOR")
-            .stdin(std::process::Stdio::null())
-            .output()
-            .unwrap();
-        String::from_utf8_lossy(&out.stdout).replace('\r', "")
-    };
+    let run = |args: &[&str]| terminal(&home, "", args);
+    let path = home.path().to_str().unwrap();
+    assert!(
+        run(&["--home", path, "--color", "never", "help"])
+            .trim_end()
+            .ends_with("fw upgrade")
+    );
+    assert!(run(&[&format!("--home={path}"), "help"]).contains("9.0.0 is out"));
     for args in [
         &["help"][..],
         &["--help"],
@@ -441,4 +504,52 @@ fn interactive_help_and_commands_repeat_the_cached_upgrade_on_a_terminal() {
     assert!(!run(&["--json", "version"]).contains("9.0.0 is out"));
     home.ok(&["settings", "set", "update_check", "off"]);
     assert!(!run(&["help"]).contains("9.0.0 is out"));
+}
+
+#[cfg(unix)]
+#[test]
+fn terminal_download_stops_at_completion_and_keeps_the_file_after_restart() {
+    let home = common::TestHome::new();
+    let folder = home.path().join("downloads");
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("installer.iso");
+    std::fs::write(&file, b"local installer fixture").unwrap();
+    let report = home.ok(&[
+        "create-torrent",
+        file.to_str().unwrap(),
+        "--no-default-trackers",
+    ]);
+    let torrent = report["created"]["torrent_file"].as_str().unwrap();
+    let id = report["created"]["info"]["id"].as_str().unwrap();
+    home.start();
+    let output = terminal(
+        &home,
+        "",
+        &[
+            "download",
+            torrent,
+            "--wait",
+            "--timeout",
+            "15",
+            "--no-seed",
+            "--no-publish",
+        ],
+    );
+    assert!(
+        output.contains("off (stops once complete)") && output.contains("automatic listings off"),
+        "{output}"
+    );
+    assert!(common::wait_until(
+        std::time::Duration::from_secs(10),
+        || home.ok(&["show", id])["stop_reason"] == "no_seed"
+    ));
+    home.ok(&["stop"]);
+    home.start();
+    let state = home.ok(&["show", id]);
+    assert_eq!(state["state"], "paused");
+    assert_eq!(state["stop_reason"], "no_seed");
+    assert_eq!(state["sharing"]["automatic_listing"], false);
+    assert_eq!(std::fs::read(file).unwrap(), b"local installer fixture");
+    assert!(terminal(&home, "", &["seeds", "--stopped"]).contains("installer.iso"));
+    assert!(!terminal(&home, "", &["seeds", "--active"]).contains("installer.iso"));
 }
