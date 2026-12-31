@@ -228,9 +228,21 @@ class MCPStartupHookTest {
     return JsonParser.parseString(response.body()).getAsJsonObject().getAsJsonObject("result");
   }
 
+  /**
+   * Below the ports that systems hand out by themselves (from 32768): another test running at the
+   * same time could get such a port between this check and the start of the server.
+   */
   private static int freePort() throws IOException {
-    try (ServerSocket s = new ServerSocket(0)) {
-      return s.getLocalPort();
+    for (int attempt = 0; ; attempt++) {
+      int port = java.util.concurrent.ThreadLocalRandom.current().nextInt(20_000, 32_000);
+      try (ServerSocket probe = new ServerSocket()) {
+        probe.bind(new java.net.InetSocketAddress("127.0.0.1", port));
+        return port;
+      } catch (IOException taken) {
+        if (attempt == 50) {
+          throw taken;
+        }
+      }
     }
   }
 }
