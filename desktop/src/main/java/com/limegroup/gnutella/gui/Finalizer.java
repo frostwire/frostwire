@@ -20,7 +20,7 @@ public final class Finalizer {
    * Exits the virtual machine, making calls to save any necessary settings and to perform any
    * necessary cleanups.
    */
-  static void shutdown() {
+  public static void shutdown() {
     GUIMediator.applyWindowSettings();
     GUIMediator.setAppVisible(false);
     shutdown(
@@ -70,11 +70,27 @@ public final class Finalizer {
    * a hook that needs the EDT would never finish.
    */
   public static void exitOffEdt(int status) {
-    startExitThread(() -> System.exit(status));
+    exitOffEdt(() -> {}, status);
   }
 
-  static Thread startExitThread(Runnable exit) {
-    Thread thread = new Thread(exit, "Exit Thread");
+  /** Like {@link #exitOffEdt(int)}, after {@code before}, which can't stop the exit by failing. */
+  public static void exitOffEdt(Runnable before, int status) {
+    startExitThread(before, () -> System.exit(status));
+  }
+
+  static Thread startExitThread(Runnable before, Runnable exit) {
+    Thread thread =
+        new Thread(
+            () -> {
+              try {
+                before.run();
+              } catch (Throwable t) {
+                LOG.warn("Exiting anyway", t);
+              } finally {
+                exit.run();
+              }
+            },
+            "Exit Thread");
     thread.start();
     return thread;
   }

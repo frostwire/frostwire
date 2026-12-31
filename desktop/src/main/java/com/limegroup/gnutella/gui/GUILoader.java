@@ -86,7 +86,11 @@ class GUILoader {
         } catch (Throwable ignored) {
         }
         // System.out.println(t);
-        showCorruptionError(error);
+        try {
+          showCorruptionError(error);
+        } catch (Throwable dialogFailed) {
+          DamagedInstallation.showNatively("FrostWire can't start\n\n" + error);
+        }
         System.exit(1);
       }
     }

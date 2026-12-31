@@ -368,7 +368,7 @@ public final class DamagedInstallation {
    * The same message in the operating system's own dialog, run as a separate process because the
    * runtime that would draw it is the damaged one. Never throws; the message is on stderr anyway.
    */
-  private static void showNatively(String text) {
+  public static void showNatively(String text) {
     try {
       String title = tr("FrostWire can't start");
       List<String> command = nativeDialogCommand(System.getProperty("os.name", ""), title, text);

@@ -1,17 +1,24 @@
 package com.limegroup.gnutella.gui.bugs;
 
+import com.frostwire.concurrent.concurrent.ThreadExecutor;
 import com.limegroup.gnutella.gui.CrashReportSpooler;
+import com.limegroup.gnutella.gui.DamagedInstallation;
 import com.limegroup.gnutella.gui.DropTargets;
 import com.limegroup.gnutella.gui.Finalizer;
+import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.LimeWireModule;
 import com.limegroup.gnutella.gui.LocalClientInfoFactory;
 import com.limegroup.gnutella.gui.MultiLineLabel;
 import com.limegroup.gnutella.gui.SplashWindow;
 import java.awt.*;
+import java.util.function.Consumer;
 import javax.swing.*;
 
 /** A bare-bones bug manager, for fatal errors. */
 public final class FatalBugManager {
+  private static final String EXPLANATION =
+      "FrostWire has encountered a fatal internal error and will now exit. ";
+
   private FatalBugManager() {}
 
   /** Handles a fatal bug. */
@@ -26,7 +33,37 @@ public final class FatalBugManager {
             .getLocalClientInfoFactory();
     final LocalClientInfo info =
         factoryToUse.createLocalClientInfo(bug, Thread.currentThread().getName(), null, true);
-    SwingUtilities.invokeLater(() -> reviewBug(info));
+    SwingUtilities.invokeLater(
+        () -> showOrExit(() -> reviewBug(info), FatalBugManager::exitWithoutDialog));
+  }
+
+  /**
+   * Runs {@code dialog}, or {@code exit} with its error when Swing can't show it, for example
+   * because Windows gives Java no font. Only the dialog's buttons end the process, so without them
+   * FrostWire kept running with no window (frostwire/frostwire#1766).
+   */
+  static void showOrExit(Runnable dialog, Consumer<Throwable> exit) {
+    try {
+      dialog.run();
+    } catch (Throwable dialogFailed) {
+      exit.accept(dialogFailed);
+    }
+  }
+
+  private static void exitWithoutDialog(Throwable dialogFailed) {
+    Runnable lastWords =
+        () -> {
+          DamagedInstallation.showNatively(
+              EXPLANATION + "If the problem persists, please visit www.frostwire.com");
+          CrashReportSpooler.recordSync(dialogFailed);
+        };
+    if (GUIMediator.isConstructed()) {
+      // The window was up, so transfers may be running: save them.
+      ThreadExecutor.startThread(lastWords, "FatalBugManager-LastWords");
+      Finalizer.shutdown();
+    } else {
+      Finalizer.exitOffEdt(lastWords, 1);
+    }
   }
 
   private static String warning() {
@@ -46,7 +83,7 @@ public final class FatalBugManager {
         new MultiLineLabel(
             warning()
                 + "\n\n"
-                + "FrostWire has encountered a fatal internal error and will now exit. "
+                + EXPLANATION
                 + "This is generally caused by a corrupted installation.  Please try "
                 + "downloading and installing FrostWire again.\n\n"
                 + "To aid with debugging, please click 'Send' to notify FrostWire about the problem. "
@@ -97,9 +134,10 @@ public final class FatalBugManager {
     prepareDialog(DIALOG);
     try {
       SplashWindow.instance().setVisible(false);
+      DIALOG.toFront();
     } catch (Throwable ignore) {
+      // The dialog is on the screen, and its buttons end the process.
     }
-    DIALOG.toFront();
   }
 
   /**

@@ -138,6 +138,7 @@ class FinalizerShutdownThreadTest {
   @Test
   void exitRunsOffTheEdtWithoutBlockingIt() throws Exception {
     AtomicReference<Thread> edt = new AtomicReference<>();
+    AtomicReference<Thread> lastWords = new AtomicReference<>();
     AtomicReference<Thread> exiter = new AtomicReference<>();
     CountDownLatch exitStarted = new CountDownLatch(1);
     CountDownLatch hooksDone = new CountDownLatch(1);
@@ -148,6 +149,10 @@ class FinalizerShutdownThreadTest {
           edt.set(Thread.currentThread());
           started.set(
               Finalizer.startExitThread(
+                  () -> {
+                    lastWords.set(Thread.currentThread());
+                    throw new Error("fixture: the last message failed");
+                  },
                   () -> {
                     exiter.set(Thread.currentThread());
                     exitStarted.countDown();
@@ -161,6 +166,7 @@ class FinalizerShutdownThreadTest {
         });
 
     assertTrue(exitStarted.await(5, TimeUnit.SECONDS));
+    assertEquals(started.get(), lastWords.get(), "the last message comes before the exit");
     assertTrue(started.get().isAlive(), "the EDT event returned while the exit was still running");
     assertNotSame(edt.get(), exiter.get(), "System.exit must not run on the EDT");
     assertEquals("Exit Thread", exiter.get().getName());

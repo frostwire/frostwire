@@ -12,6 +12,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:If FrostWire crashes or the disk is full while it saves your settings, the last saved ones are kept. All of them could go back to their defaults, VPN-Drop protection, I2P and the proxy included
    - fix:On Linux and macOS, other accounts on the same computer can no longer read FrostWire's settings folder, which holds your proxy password, your search identity and your logs. An exported identity file can only be read by you. If you share the settings folder on purpose, open its permissions again after each start, or use a portable folder. FrostWire doesn't change the permissions of a portable folder that exists, so close one from an older version yourself if others can open it
    - fix:If FrostWire crashes or the disk is full while it saves a transfer's progress, the last saved progress and folder are kept instead of being lost
+   - fix:If FrostWire can't start and can't draw its error window either, it says so in a message of the system and closes. It kept running without a window (#1766)
    - fix:Opening a torrent file works while a web or video download is in the Transfers window. FrostWire said that the torrent file could be malformed
    - fix:Transfer Details opens only the last tab you used at startup and remembers a tab you click while the window is opening (#1765)
    - fix:A video of more than 4 GB whose sound comes in a separate file plays with its sound. The finished file had broken sound, and a broken picture after 4 GB
