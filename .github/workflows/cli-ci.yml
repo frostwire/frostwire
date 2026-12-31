@@ -64,6 +64,14 @@ jobs:
       VCPKG_TRIPLET: x64-windows-static-md
     steps:
       - uses: actions/checkout@v7
+      # vcpkg keeps what it builds here and takes it only for the same compiler, options and sources.
+      - id: image
+        shell: bash
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ env.VCPKG_TRIPLET }}-${{ steps.image.outputs.version }}-${{ hashFiles('.github/workflows/cli-ci.yml') }}
       - name: Boost and OpenSSL (vcpkg)
         shell: bash
         run: |
