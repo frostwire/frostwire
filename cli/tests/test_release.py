@@ -16,17 +16,28 @@ from scripts import release
 
 class ReleaseTest(unittest.TestCase):
     def test_only_current_changelog_and_escaped_article(self):
-        changes = "1.2.0 2026-12-16\n - feature: current\n1.1.0 2026-11-01\n - fix: older"
-        article = "FrostWire 1.2.0\n\nTry fw download <magnet>"
-        _, notes, blog = release.notes("1.2.0", changes, article)
-        self.assertIn("/fw-v1.2.0/cli/releases/1.2.0.png", notes)
+        changes = "1.2.1 2026-12-16\n - feature: current\n1.1.0 2026-11-01\n - fix: older"
+        article = "FrostWire 1.2.1\n\nTry fw download <magnet>"
+        _, notes, blog = release.notes("1.2.1", changes, article)
+        self.assertIn("/fw-v1.2.1/cli/releases/1.2.1.png", notes)
         self.assertIn("current", notes)
         self.assertNotIn("older", notes)
         self.assertIn("&lt;magnet&gt;", blog)
-        self.assertIn("releases/tag/fw-v1.2.0", blog)
+        self.assertIn("releases/tag/fw-v1.2.1", blog)
         for header in ("UNRELEASED 1.2.0", "1.1.0 2026-12-16"):
             with self.assertRaises(SystemExit):
                 release.notes("1.2.0", header + "\n - feature: current", article)
+
+    def test_build_sequence_survives_minor_and_major_changes(self):
+        def render(version, previous):
+            log = f"{version} 2027-01-07\n - new\n{previous} 2026-12-31\n - previous"
+            return release.notes(version, log, f"FrostWire CLI {version}\n\nNew release")
+        for version in ("0.1.6", "0.2.6", "1.0.6"):
+            render(version, "0.1.5")
+        render("1.0.100", "0.9.99")
+        for version in ("0.2.0", "1.0.0", "0.1.5", "0.1.7", "0.0.6"):
+            with self.assertRaisesRegex(SystemExit, "MAJOR.MINOR.6"):
+                render(version, "0.1.5")
 
     def test_article_links_are_https_and_escape_the_label_and_url(self):
         self.assertEqual(release.blog_block("[A & B](https://example.org/?a=1&b=2)"),

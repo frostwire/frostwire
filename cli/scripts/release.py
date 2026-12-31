@@ -87,7 +87,13 @@ def notes(version, changelog, article, preview=False):
         name, date = header.split()
         require(name == version and str(datetime.date.fromisoformat(date)) == date,
                 "Expected VERSION YYYY-MM-DD at the top of changelog.txt")
-    section = re.split(r"(?m)^\d+\.\d+\.\d+ ", body, maxsplit=1)[0].rstrip()
+    previous = re.search(r"(?m)^(\d+\.\d+\.\d+) ", body)
+    if previous:
+        last = tuple(map(int, previous[1].split(".")))
+        current = tuple(map(int, version.split(".")))
+        require(current[:2] >= last[:2] and current[2] == last[2] + 1,
+                f"After {previous[1]}, use MAJOR.MINOR.{last[2] + 1} without lowering MAJOR.MINOR")
+    section = body[:previous.start() if previous else None].rstrip()
     require(section.startswith(" - "), "Missing changelog entries")
     title, *paragraphs = article.strip().split("\n\n")
     require(version in title and paragraphs, "Write a version-specific title and release story")

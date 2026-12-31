@@ -1,5 +1,10 @@
 # FrostWire CLI binary releases
 
+CLI versions use `MAJOR.MINOR.BUILD`. Each new release increments BUILD by one across
+minor and major changes. For example, after 0.1.5 a minor bump gives 0.2.6, and a major
+bump instead gives 1.0.6. A retry keeps its original version. The release tool checks
+the build against the preceding release in `changelog.txt`.
+
 A release has one version, one tag (`fw-vX.Y.Z`) and five platform builds. The
 `cli release` workflow builds on native runners. It has read-only permissions. Signing,
 publication and deployment run on the maintainer's Mac. Keep the Windows token, Apple

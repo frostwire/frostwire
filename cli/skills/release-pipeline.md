@@ -20,7 +20,9 @@ go-ahead for that release.**
    `curl -s -A "fw-release" https://crates.io/api/v1/crates/frostwire`.
 3. Compare `git log -- cli/` since the last fw tag with changelog.txt (UNRELEASED); every
    user-visible change has a line, sorted: security, fixes, features, performance, tests, docs.
-4. Pick the version: 0.x minor for an incompatible CLI or JSON change, patch otherwise.
+4. Use `MAJOR.MINOR.BUILD`. Increment BUILD by one for each fw release, even when MAJOR or
+   MINOR changes. After 0.1.5 the next version could be 0.1.6, 0.2.6 or 1.0.6. Keep the same
+   version on retries. An incompatible CLI or JSON change during 0.x also bumps MINOR.
 
 ## Phase 1: gates (fresh output)
 
