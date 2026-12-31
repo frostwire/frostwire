@@ -1,11 +1,12 @@
-UNRELEASED
- - update: every interactive command, including fw help, shows a known newer release and a copyable upgrade command. Published builds still check daily. JSON and pipes stay clean.
- - feature: fw and fw start ask new terminal users how long to seed and whether to list public seeds on IceBridge. New unattended homes seed to ratio 1 or 24 hours with automatic listings off. Existing homes keep their choices.
- - feature: fw resume respects seeding limits. Raise the limit or use --unlimited explicitly. fw download and fw limit accept --publish, --no-publish and --seed-bytes.
- - feature: fw preserve helps distribute scarce files within a duration and upload budget, with optional publisher SHA-256 verification. fw seeds, stats and budget report sharing. Daily and monthly upload budgets hold BitTorrent when reached.
- - feature: fw watch can follow seeding events, wait for a stop or observe a share ratio without changing it.
- - fix: fw video says when the connection failed instead of that the page has no video, and reports a download it cannot write to the disk as a file error. Errors while joining sound and picture are still network errors.
- - update: frostwire-rlibtorrent 0.3.1, with newer libtorrent code: the list of a transfer's trackers is always complete, also while the engine is changing it.
+0.1.5 2026-12-31
+ - feature: preserve scarce torrents with fw preserve. Choose a minimum number of other seeds, a deadline and an upload allowance. Check a single file against a publisher's SHA-256 before seeding. Listing it on IceBridge requires --publish.
+ - feature: seed responsibly. fw seeds, fw stats and fw budget show your contribution. Set --seed-bytes per transfer or daily and monthly upload budgets for the whole BitTorrent session. --keep-if-seeds-below can extend a ratio target when a tracker reports too few seeds.
+ - feature: choose seeding and IceBridge listing separately on first running fw or fw start in a terminal. The defaults stop at completion and leave listings off. New unattended homes seed to ratio 1 or 24 hours, whichever comes first, with listings off. Existing homes keep their settings.
+ - feature: fw download and fw limit accept --publish and --no-publish. fw resume respects limits. Raise a target or use --unlimited explicitly.
+ - feature: fw watch --until-stopped, --until-ratio and --seeding-events let agents follow sharing without changing it.
+ - fix: fw video distinguishes a failed connection from a page without video and reports disk write errors as file errors.
+ - update: interactive commands including fw help show a known newer release and a copyable upgrade command. Published builds still check daily.
+ - update: frostwire-rlibtorrent 0.3.1 keeps a transfer's tracker list complete while the engine changes it.
 
 0.1.4 2026-12-30
  - feature: IceBridge, FrostWire's peer-to-peer search, is now on by default: fw start runs a node and fw search asks the peers too. Other peers see your IP address and UDP port and it forwards their searches. fw start tells you once, before anything is sent, and fw icebridge stop turns it off for good (also: fw settings set icebridge.enabled off). If you had stopped it before, it stays off. With VPN-Drop protection on it waits for the VPN, and it does not start by default if your transfers are I2P only.

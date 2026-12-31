@@ -1,6 +1,6 @@
 [package]
 name = "frostwire"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 rust-version = "1.100"
 authors = ["Angel Leon <gubatron@gmail.com>"]
