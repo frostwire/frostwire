@@ -21,11 +21,13 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.BufferedReader;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -38,6 +40,9 @@ import java.nio.file.Path;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
@@ -380,6 +385,234 @@ class StreamableHttpTransportProtocolTest {
             while (events.readLine() != null) {
               // drain until the server ends the stream it closed
             }
+          });
+    }
+  }
+
+  @Test
+  void failedPostFlushStillDispatchesTheRestOfTheBatch() {
+    JsonArray batch =
+        JsonParser.parseString("[" + rpc(1, "a") + "," + rpc(2, "b") + "]").getAsJsonArray();
+    JsonArray handled = new JsonArray();
+    var post =
+        new OutputStream() {
+          int flushes;
+
+          @Override
+          public void write(int b) {}
+
+          @Override
+          public void flush() throws IOException {
+            flushes++;
+            throw new IOException("disconnected");
+          }
+        };
+
+    StreamableHttpTransport.sendSseResponses(
+        batch,
+        request -> {
+          handled.add(request);
+          return echoHandler.handleRequest(request);
+        },
+        null,
+        post);
+
+    assertEquals(batch, handled);
+    assertEquals(1, post.flushes);
+  }
+
+  private static void awaitWaiting(Thread writer) throws InterruptedException {
+    while (writer.getState() != Thread.State.WAITING) {
+      Thread.sleep(1);
+    }
+  }
+
+  @Test
+  void idleWriterIsInterruptedBeforeClosingTheResponseBody() {
+    transport = new StreamableHttpTransport("127.0.0.1", 0);
+    var writing = new CompletableFuture<Thread>();
+    var interruptedAtClose = new CompletableFuture<Boolean>();
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(4),
+        () -> {
+          var stream =
+              transport.openStream(
+                  "idle",
+                  new OutputStream() {
+                    @Override
+                    public void write(int b) {
+                      writing.complete(Thread.currentThread());
+                    }
+
+                    @Override
+                    public void close() {
+                      interruptedAtClose.complete(Thread.currentThread().isInterrupted());
+                    }
+                  });
+          stream.send(new byte[] {1});
+          awaitWaiting(writing.get());
+          stream.close();
+          assertTrue(interruptedAtClose.get());
+        });
+  }
+
+  private static final class BlockedOutput extends OutputStream {
+    final CountDownLatch writing = new CountDownLatch(1);
+    final CountDownLatch closed = new CountDownLatch(1);
+
+    @Override
+    public void write(int b) throws IOException {
+      writing.countDown();
+      try {
+        new CountDownLatch(1).await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IOException(e);
+      }
+    }
+
+    @Override
+    public void close() {
+      closed.countDown();
+    }
+  }
+
+  @Test
+  void deletingASessionInterruptsAStalledFinalChunk() throws Exception {
+    start();
+    var interrupted = new CountDownLatch(1);
+    transport.openStream(
+        "stalled",
+        new OutputStream() {
+          @Override
+          public void write(int b) {}
+
+          @Override
+          public void close() {
+            try {
+              new CountDownLatch(1).await();
+            } catch (InterruptedException e) {
+              interrupted.countDown();
+            }
+          }
+        });
+
+    assertEquals(200, send(request().header("Mcp-Session-Id", "stalled").DELETE()).statusCode());
+    assertTimeoutPreemptively(Duration.ofSeconds(4), () -> interrupted.await());
+  }
+
+  @Test
+  void aBlockedStreamCannotHoldUpOtherStreamsOrShutdown() {
+    transport = new StreamableHttpTransport("127.0.0.1", 0);
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(4),
+        () -> {
+          BlockedOutput blocked = new BlockedOutput();
+          transport.openStream("slow", blocked);
+          var received = new LinkedBlockingQueue<String>();
+          transport.openStream(
+              "fast",
+              new OutputStream() {
+                @Override
+                public void write(int b) {
+                  throw new AssertionError("Expected an event");
+                }
+
+                @Override
+                public void write(byte[] data, int offset, int length) {
+                  received.add(new String(data, offset, length, StandardCharsets.UTF_8));
+                }
+              });
+
+          JsonObject message = new JsonObject();
+          message.addProperty("id", 1);
+          transport.sendNotification(message);
+          blocked.writing.await();
+          for (int id = 2; id <= 10; id++) {
+            message.addProperty("id", id);
+            transport.sendNotification(message);
+          }
+          for (int id = 1; id <= 10; id++) {
+            assertEquals(id, json(dataOf(received.take())).get("id").getAsInt());
+          }
+
+          // Each event fits alone. Together their UTF-8 bytes exceed 1 MiB.
+          for (int id = 11; id <= 12; id++) {
+            message.addProperty("id", id);
+            message.addProperty("text", "é".repeat(256 * 1024));
+            transport.sendNotification(message);
+            assertEquals(message, json(dataOf(received.take())));
+            assertEquals(id == 11, transport.hasOpenStream("slow"));
+          }
+          blocked.closed.await();
+
+          // An oversized answer still goes through an empty queue.
+          message.addProperty("text", "x".repeat(1024 * 1024));
+          transport.sendNotification(message);
+          assertEquals(message, json(dataOf(received.take())));
+
+          BlockedOutput reconnected = new BlockedOutput();
+          transport.openStream("slow", reconnected);
+          transport.sendNotification(new JsonObject());
+          reconnected.writing.await();
+          assertEquals("{}", dataOf(received.take()));
+          transport.stop();
+          reconnected.closed.await();
+        });
+  }
+
+  @Test
+  void overflowReleasesTheSocketWriterEvenIfTheClientNeverReads() throws IOException {
+    var session = new CompletableFuture<String>();
+    var writing = new CompletableFuture<Thread>();
+    var writeReturned = new AtomicBoolean();
+    transport =
+        new StreamableHttpTransport("127.0.0.1", 0) {
+          @Override
+          SSEConnection openStream(String sessionId, OutputStream os) throws IOException {
+            SSEConnection stream =
+                super.openStream(
+                    sessionId,
+                    new FilterOutputStream(os) {
+                      @Override
+                      public void write(byte[] data, int offset, int length) throws IOException {
+                        writing.complete(Thread.currentThread());
+                        out.write(data, offset, length);
+                        writeReturned.set(true);
+                      }
+                    });
+            session.complete(sessionId);
+            return stream;
+          }
+        };
+    transport.start(echoHandler);
+    try (Socket client = new Socket()) {
+      client.setReceiveBufferSize(1024);
+      client.connect(new InetSocketAddress("127.0.0.1", transport.getPort()), 2000);
+      assertTimeoutPreemptively(
+          Duration.ofSeconds(5),
+          () -> {
+            client
+                .getOutputStream()
+                .write(
+                    "GET /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+                        .getBytes(StandardCharsets.US_ASCII));
+            String id = session.get();
+            JsonObject message = new JsonObject();
+            message.addProperty("text", "x".repeat(8 * 1024 * 1024));
+            transport.sendNotification(message);
+            Thread writer = writing.get();
+            awaitWaiting(writer);
+            assertFalse(writeReturned.get(), "writer must still be inside the socket write");
+            message.addProperty("text", "x".repeat(512 * 1024));
+            for (int i = 0; i < 32 && transport.hasOpenStream(id); i++) {
+              transport.sendNotification(message);
+            }
+            assertFalse(transport.hasOpenStream(id));
+            // Removing the session alone doesn't prove the socket write was interrupted.
+            writer.join();
+            transport.stop();
+            transport = null;
           });
     }
   }

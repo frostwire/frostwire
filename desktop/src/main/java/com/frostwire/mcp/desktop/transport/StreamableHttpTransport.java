@@ -24,8 +24,10 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import javax.net.ssl.KeyManagerFactory;
@@ -115,7 +117,6 @@ public class StreamableHttpTransport implements MCPTransport {
     for (SSEConnection conn : activeSSEConnections.values()) {
       conn.close();
     }
-    activeSSEConnections.clear();
     if (httpServer != null) {
       httpServer.stop(1);
     }
@@ -123,8 +124,7 @@ public class StreamableHttpTransport implements MCPTransport {
 
   @Override
   public void sendNotification(JsonObject notification) {
-    String json = GSON.toJson(notification);
-    String sseEvent = "event: message\ndata: " + json + "\n\n";
+    byte[] sseEvent = event(notification);
     for (SSEConnection conn : activeSSEConnections.values()) {
       conn.send(sseEvent);
     }
@@ -149,7 +149,13 @@ public class StreamableHttpTransport implements MCPTransport {
     return running && server != null ? server.getAddress().getPort() : port;
   }
 
+  private static byte[] event(JsonObject message) {
+    return ("event: message\ndata: " + GSON.toJson(message) + "\n\n")
+        .getBytes(StandardCharsets.UTF_8);
+  }
+
   private void startKeepAlive() {
+    byte[] keepAlive = ": keep-alive\n\n".getBytes(StandardCharsets.UTF_8);
     keepAliveThread =
         Thread.startVirtualThread(
             () -> {
@@ -157,7 +163,7 @@ public class StreamableHttpTransport implements MCPTransport {
                 try {
                   Thread.sleep(30000);
                   for (SSEConnection conn : activeSSEConnections.values()) {
-                    conn.send(": keep-alive\n\n");
+                    conn.send(keepAlive);
                   }
                 } catch (InterruptedException e) {
                   break;
@@ -211,9 +217,14 @@ public class StreamableHttpTransport implements MCPTransport {
     // sends them, with the session id, without sending any data.
     try {
       os.flush();
+      conn.writer.start();
     } catch (IOException e) {
       activeSSEConnections.remove(sessionId, conn);
-      conn.close();
+      try {
+        os.close();
+      } catch (IOException closeError) {
+        e.addSuppressed(closeError);
+      }
       throw e;
     }
     return conn;
@@ -316,30 +327,10 @@ public class StreamableHttpTransport implements MCPTransport {
       exchange.getResponseHeaders().set("Mcp-Session-Id", sessionId);
       exchange.sendResponseHeaders(200, 0);
 
-      OutputStream os = exchange.getResponseBody();
-      SSEConnection conn = openStream(sessionId, os);
-
-      // Do NOT send any initial data (comments or events) here.
-      // Sending anything (even a neutral comment) can cause clients like Grok's
-      // to receive an Sse event at stream open time, which they then consume
-      // as the "response" when they later send the "notifications/initialized"
-      // notification.
-      // The Mcp-Session-Id is provided via the response header (per MCP spec).
-      // The stream stays open silently; keep-alives and real messages (incl.
-      // "accepted" for initialized) are sent later via the conn or POST responses.
-
-      try {
-        while (running && !conn.isClosed()) {
-          Thread.sleep(1000);
-        }
-      } catch (InterruptedException e) {
-        // client disconnected
-      } finally {
-        activeSSEConnections.remove(sessionId, conn);
-        try {
-          os.close();
-        } catch (IOException ignored) {
-        }
+      // The writer owns the response body. Leave it silent until the first event or keep-alive.
+      SSEConnection conn = openStream(sessionId, exchange.getResponseBody());
+      if (!running) {
+        conn.close();
       }
     }
 
@@ -424,18 +415,13 @@ public class StreamableHttpTransport implements MCPTransport {
       }
 
       if (wantsSSE) {
-        SSEConnection targetConn;
-        String responseSessionId;
-        boolean usingExisting = false;
-        if (sessionId != null && activeSSEConnections.containsKey(sessionId)) {
-          targetConn = activeSSEConnections.get(sessionId);
-          responseSessionId = sessionId;
-          usingExisting = true;
+        SSEConnection stream = sessionId == null ? null : activeSSEConnections.get(sessionId);
+        if (stream != null) {
           // For existing main SSE stream: return a plain short response on this POST.
           // Set application/json (not text/event-stream) so the client sees a known content type
           // on the POST response instead of "None". The real event will be delivered on the main
           // SSE GET the client already has open (with matching request id).
-          exchange.getResponseHeaders().set("Mcp-Session-Id", responseSessionId);
+          exchange.getResponseHeaders().set("Mcp-Session-Id", sessionId);
           // Use 202 + application/json (empty body) to signal that the request was accepted
           // and the actual result (for id-bearing requests) will be delivered as an SSE event
           // on the main long-lived stream the client already holds. This prevents the client
@@ -447,37 +433,18 @@ public class StreamableHttpTransport implements MCPTransport {
           exchange.sendResponseHeaders(202, -1);
           exchange.close();
         } else {
-          responseSessionId = "mcp-session-" + sessionCounter.incrementAndGet();
+          sessionId = "mcp-session-" + sessionCounter.incrementAndGet();
           exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
-          exchange.getResponseHeaders().set("Mcp-Session-Id", responseSessionId);
+          exchange.getResponseHeaders().set("Mcp-Session-Id", sessionId);
           exchange.getResponseHeaders().set("Cache-Control", "no-cache");
           exchange.sendResponseHeaders(200, 0);
-          OutputStream os = exchange.getResponseBody();
-          targetConn = new SSEConnection(responseSessionId, os);
         }
 
-        try {
+        try (OutputStream bodyStream = stream == null ? exchange.getResponseBody() : null) {
           if (parsed.isJsonArray()) {
-            for (JsonElement elem : parsed.getAsJsonArray()) {
-              JsonObject request = elem.getAsJsonObject();
-              JsonObject response = handler.handleRequest(request);
-              if (response != null) {
-                LOG.info("MCP: sending batch response via SSE");
-                targetConn.send("event: message\ndata: " + GSON.toJson(response) + "\n\n");
-              }
-            }
+            sendSseResponses(parsed.getAsJsonArray(), handler, stream, bodyStream);
           } else if (parsed.isJsonObject()) {
-            JsonObject req = parsed.getAsJsonObject();
-            String method = req.has("method") ? req.get("method").getAsString() : "";
-            JsonObject response = handler.handleRequest(req);
-            if (response != null) {
-              LOG.info("MCP: sending response via SSE for method=" + method);
-              targetConn.send("event: message\ndata: " + GSON.toJson(response) + "\n\n");
-            }
-          }
-        } finally {
-          if (!usingExisting) {
-            targetConn.close();
+            sendSseResponses(List.of(parsed), handler, stream, bodyStream);
           }
         }
       } else {
@@ -518,7 +485,7 @@ public class StreamableHttpTransport implements MCPTransport {
       if (sessionId != null) {
         SSEConnection conn = activeSSEConnections.remove(sessionId);
         if (conn != null) {
-          conn.close();
+          conn.close(true);
         }
       }
       sendResponse(exchange, 200, "{}");
@@ -555,9 +522,36 @@ public class StreamableHttpTransport implements MCPTransport {
     }
   }
 
-  static class SSEConnection {
+  static void sendSseResponses(
+      Iterable<JsonElement> requests,
+      MCPTransportHandler handler,
+      SSEConnection stream,
+      OutputStream post) {
+    for (JsonElement request : requests) {
+      JsonObject response = handler.handleRequest(request.getAsJsonObject());
+      if (response == null) continue;
+      if (stream != null) {
+        stream.send(event(response));
+      } else if (post != null) {
+        try {
+          post.write(event(response));
+          post.flush();
+        } catch (IOException e) {
+          // Continue handling the batch without writing to the disconnected POST.
+          post = null;
+        }
+      }
+    }
+  }
+
+  final class SSEConnection {
+    private static final int MAX_WAITING_BYTES = 1024 * 1024;
+
     private final String sessionId;
     private final OutputStream outputStream;
+    private final ArrayDeque<byte[]> pending = new ArrayDeque<>();
+    private final Thread writer = Thread.ofVirtual().unstarted(this::writeEvents);
+    private int waitingBytes;
     private volatile boolean closed;
 
     SSEConnection(String sessionId, OutputStream outputStream) {
@@ -565,30 +559,67 @@ public class StreamableHttpTransport implements MCPTransport {
       this.outputStream = outputStream;
     }
 
-    synchronized void send(String data) {
+    synchronized void send(byte[] data) {
       if (closed) return;
-      try {
-        outputStream.write(data.getBytes(StandardCharsets.UTF_8));
-        outputStream.flush();
+      // A single tool answer can exceed the limit. Count only events still waiting to be written.
+      if (!pending.isEmpty() && data.length > MAX_WAITING_BYTES - waitingBytes) {
+        close();
+        LOG.warn("Closed MCP stream " + sessionId + " because pending events exceeded 1 MiB");
+        return;
+      }
+      pending.addLast(data);
+      waitingBytes += data.length;
+      notify();
+    }
+
+    private synchronized byte[] nextEvent() {
+      while (pending.isEmpty() && !closed) {
+        try {
+          wait();
+        } catch (InterruptedException e) {
+          // Closing the chunked response can itself write to a full socket.
+          Thread.currentThread().interrupt();
+          return null;
+        }
+      }
+      if (closed) return null;
+      byte[] data = pending.removeFirst();
+      waitingBytes -= data.length;
+      return data;
+    }
+
+    private void writeEvents() {
+      try (outputStream) {
+        byte[] data;
+        while ((data = nextEvent()) != null) {
+          outputStream.write(data);
+          outputStream.flush();
+        }
       } catch (IOException e) {
-        closed = true;
+        // Interrupting a blocked socket write on close also raises an IOException.
+        if (!closed) {
+          LOG.debug("MCP stream " + sessionId + " disconnected", e);
+        }
+      } finally {
+        close();
       }
     }
 
     void close() {
+      close(false);
+    }
+
+    private synchronized void close(boolean graceful) {
+      if (closed) return;
       closed = true;
-      try {
-        outputStream.close();
-      } catch (IOException ignored) {
+      activeSSEConnections.remove(sessionId, this);
+      if (graceful) {
+        // DELETE should send the final HTTP chunk, but a stalled client must not strand the writer.
+        notify();
+        CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(writer::interrupt);
+      } else if (Thread.currentThread() != writer) {
+        writer.interrupt();
       }
-    }
-
-    boolean isClosed() {
-      return closed;
-    }
-
-    String getSessionId() {
-      return sessionId;
     }
   }
 }
