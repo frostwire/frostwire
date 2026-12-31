@@ -6,7 +6,8 @@
 #   tools/doc-coverage/run.sh --update         rewrite the baselines (they can only shrink)
 #   tools/doc-coverage/run.sh --list common    print every undocumented public/protected declaration
 #
-# Needs a JDK (11+) on the PATH or in $JAVA_HOME. Each module's baseline is <module>/doc-coverage-baseline.txt.
+# Needs a JDK (11+) on the PATH or in $JAVA_HOME. Only JDK 23 and newer read /// comments, which desktop has,
+# and find comments that document nothing. Each module's baseline is <module>/doc-coverage-baseline.txt.
 cd "$(dirname "$0")/../.." || exit 2
 if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then JAVA="$JAVA_HOME/bin/java"; else JAVA=java; fi
 

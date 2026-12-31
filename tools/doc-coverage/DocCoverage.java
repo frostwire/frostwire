@@ -129,6 +129,10 @@ public final class DocCoverage {
 
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         List<String> dangling = new ArrayList<>();
+        // An older javac stops at the flag, which it does not know.
+        boolean findsDangling = Runtime.version().feature() >= 23;
+        List<String> options =
+                findsDangling ? List.of("-proc:none", "-Xlint:dangling-doc-comments") : List.of("-proc:none");
         DocCoverage dc;
         try (StandardJavaFileManager fm = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
             Iterable<? extends JavaFileObject> units = fm.getJavaFileObjectsFromPaths(files);
@@ -139,7 +143,7 @@ public final class DocCoverage {
                             .toString().replace('\\', '/');
                     dangling.add(rel + ":" + d.getLineNumber() + ": documentation comment is not attached to any declaration");
                 }
-            }, List.of("-proc:none", "-Xlint:dangling-doc-comments"), null, units);
+            }, options, null, units);
             dc = new DocCoverage(DocTrees.instance(task));
             Iterable<? extends CompilationUnitTree> parsed = task.parse();
             for (CompilationUnitTree cu : parsed) {
@@ -147,7 +151,9 @@ public final class DocCoverage {
             }
             // javac reports a doc comment attached to nothing while entering the classes; unresolved imports
             // (no class path here) only produce errors, which are ignored
-            task.analyze();
+            if (findsDangling) {
+                task.analyze();
+            }
         }
         Collections.sort(dc.gaps);
         Collections.sort(dangling);

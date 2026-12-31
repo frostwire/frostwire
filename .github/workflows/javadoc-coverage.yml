@@ -27,3 +27,5 @@ jobs:
           java-version: '27'
           distribution: 'temurin'
       - run: tools/doc-coverage/run.sh
+      # Android builds with JDK 21, which the runner has: make android-check runs this there
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" tools/doc-coverage/run.sh common android

@@ -36,7 +36,7 @@ endef
 
 format: desktop-format android-format ## Format the desktop and Android code (spotless)
 
-check: desktop-check android-check ## What a commit must pass: formatting and compiling, desktop and Android
+check: desktop-check android-check ## What a commit must pass: formatting, compiling and Javadoc, desktop and Android
 
 test: desktop-test android-test tools-test ## Run every test: desktop, Android and the Python tools
 
@@ -47,8 +47,9 @@ test: desktop-test android-test tools-test ## Run every test: desktop, Android a
 desktop-format: ## Format the desktop and common code
 	cd desktop && ./gradlew spotlessApply
 
-desktop-check: ## Desktop: spotlessCheck, main and test compile
+desktop-check: ## Desktop: spotlessCheck, main and test compile, missing Javadoc
 	cd desktop && ./gradlew spotlessCheck compileJava compileTestJava
+	tools/doc-coverage/run.sh common desktop
 
 desktop-test: ## Desktop tests (live-site tests are skipped; add -Plive through GRADLE_ARGS to run them)
 	cd desktop && ./gradlew test $(GRADLE_ARGS)
@@ -83,8 +84,9 @@ desktop-release: ## Release FrostWire Desktop: CI builds it, you sign it (this M
 android-format: ## Format the Android code
 	cd android && ./gradlew spotlessApply
 
-android-check: ## Android: spotlessCheck, main and test compile
+android-check: ## Android: spotlessCheck, main and test compile, missing Javadoc
 	cd android && ./gradlew spotlessCheck compilePlus1DebugJavaWithJavac compilePlus1DebugUnitTestJavaWithJavac
+	tools/doc-coverage/run.sh common android
 
 android-lint: ## Android: what lint knows to crash on some phones (its list is in android/build.gradle)
 	cd android && ./gradlew lintPlus1Debug -PlintCrashChecks
