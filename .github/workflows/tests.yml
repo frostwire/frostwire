@@ -105,6 +105,7 @@ jobs:
           cd desktop
           ./gradlew test \
             --tests 'com.frostwire.bittorrent.*' \
+            --tests 'com.frostwire.gui.bittorrent.HttpDownload*' \
             --tests 'com.frostwire.mcp.*' \
             --tests 'org.limewire.util.*' \
             --tests 'com.limegroup.gnutella.ExternalControl*' \
@@ -114,17 +115,17 @@ jobs:
             --tests '*DownloadedSearchResultsTest' \
             --tests '*EmbeddedI2pRunnerTest' \
             --tests '*FileSystemWalkTest' \
-            --tests '*HttpDownloadCompletionTest' \
-            --tests '*HttpDownloadOwnFilesTest' \
             --tests '*IceBridgeHostCacheTest' \
             --tests '*IdentityKeysTest' \
             --tests '*IdentityLifecycleTest' \
             --tests '*ImageCacheTest' \
             --tests '*JdkWarmUpTest' \
+            --tests '*MetadataLoaderTest' \
             --tests '*ReceivedKarmaTest' \
             --tests '*ReservedFileTest' \
             --tests '*SavedIPFilterTest' \
             --tests '*SettingsFactoryTest' \
+            --tests '*SoundcloudDownloadErrorTest' \
             --tests '*WholeFilesTest' \
             --tests '*WindowsDocumentsFolderTest*'
 

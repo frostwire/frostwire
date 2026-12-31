@@ -1,4 +1,4 @@
-# Builds the desktop app and runs its tests on Windows, macOS and Linux. It publishes nothing.
+# Builds the desktop app on Windows, macOS and Linux. It publishes nothing.
 
 name: Build
 

@@ -16,10 +16,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +31,28 @@ class OneSystemTestsRunInCiTest {
   private static final Pattern MAC_ONLY = onlyOn("MAC", "isMacOSX");
   private static final Pattern WINDOWS_ONLY = onlyOn("WINDOWS", "isWindows");
   private static final Pattern REPLACES_FILES =
-      Pattern.compile("\\bWholeFiles\\b|ReservedFile\\.reserve|ATOMIC_MOVE|REPLACE_EXISTING");
+      Pattern.compile(
+          "\\bWholeFiles\\b|ReservedFile\\.reserve|ATOMIC_MOVE|REPLACE_EXISTING|\\brenameTo\\s*\\(");
+  private static final Map<String, String> OTHER_TESTS =
+      Map.of(
+          "com.frostwire.bittorrent.BTDownload",
+          "com.frostwire.bittorrent.BTDownloadResumeDataTest",
+          "com.frostwire.bittorrent.BTEngine",
+          "com.frostwire.bittorrent.BTEngineSessionTest",
+          "com.frostwire.bittorrent.SavedTorrent",
+          "com.frostwire.bittorrent.BTEngineDownloadTest",
+          "com.frostwire.gui.bittorrent.BTDownloadMediator",
+          "com.frostwire.gui.bittorrent.MetadataLoaderTest",
+          "com.frostwire.gui.bittorrent.HttpBTDownload",
+          "com.frostwire.gui.bittorrent.HttpDownloadLostConnectionTest",
+          "com.frostwire.gui.bittorrent.SlideDownload",
+          "com.frostwire.gui.bittorrent.HttpDownloadOwnFilesTest",
+          "com.frostwire.mcp.desktop.tools.transfer.DownloadTorrentTool",
+          "com.frostwire.mcp.desktop.tools.transfer.DownloadToolsTest",
+          "com.frostwire.transfers.BaseHttpDownload",
+          "com.frostwire.transfers.BaseHttpDownloadOwnFilesTest",
+          "com.frostwire.transfers.SoundcloudDownload",
+          "com.frostwire.transfers.BaseHttpDownloadOwnFilesTest");
   private static final Pattern ANYTHING = Pattern.compile("");
   private static final Pattern FILTER = Pattern.compile("--tests '([^']+)'");
   private static final List<Path> TESTS =
@@ -50,20 +70,26 @@ class OneSystemTestsRunInCiTest {
     assertEveryClassRunsIn("windows", classesWith(WINDOWS_ONLY, TESTS));
   }
 
-  /** MacNativeLibraries is only for macOS; the Apache classes are copies. */
+  /** MacNativeLibraries is Mac-only, ShellFolder delegates to File, and Apache code is copied. */
   @Test
   void theWindowsJobRunsTheTestsOfCodeThatReplacesFiles() throws IOException {
-    Set<String> tests =
-        classesWith(REPLACES_FILES, APPS).stream()
-            .filter(
-                name -> !name.startsWith("org.apache.") && !name.endsWith(".MacNativeLibraries"))
-            .map(name -> name.substring(name.lastIndexOf('.') + 1) + "Test")
-            .collect(Collectors.toSet());
-    List<String> written =
-        classesWith(ANYTHING, TESTS).stream()
-            .filter(name -> tests.contains(name.substring(name.lastIndexOf('.') + 1)))
-            .toList();
-    assertEveryClassRunsIn("windows", written);
+    List<String> written = classesWith(ANYTHING, TESTS);
+    List<String> required = new ArrayList<>();
+    List<String> missing = new ArrayList<>();
+    for (String name : classesWith(REPLACES_FILES, APPS)) {
+      if (name.startsWith("org.apache.")
+          || name.equals("com.frostwire.util.MacNativeLibraries")
+          || name.equals("com.frostwire.gui.theme.ShellFolder")) {
+        continue;
+      }
+      String test = OTHER_TESTS.getOrDefault(name, name + "Test");
+      if (!written.contains(test)) {
+        missing.add(name + " -> " + test);
+      }
+      required.add(test);
+    }
+    assertEquals(List.of(), missing, "missing tests for code that replaces files");
+    assertEveryClassRunsIn("windows", required);
   }
 
   @Test
