@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * A two-file album (one.mp3, two.txt) made into a torrent, a real running {@link TestEngine} that
- * downloads it, and seeders on 127.0.0.1 that can feed that download. Nothing leaves the machine.
+ * A torrent, a real running {@link TestEngine} that downloads it, and seeders on 127.0.0.1 that can
+ * feed that download. Nothing leaves the machine.
  */
 public final class LoopbackTorrent implements AutoCloseable {
 
@@ -38,17 +38,27 @@ public final class LoopbackTorrent implements AutoCloseable {
   private final List<SessionManager> seeders = new ArrayList<>();
   private int downloads;
 
-  /** Starts the engine and builds the torrent under {@code root}. */
-  public LoopbackTorrent(Path root) throws Exception {
+  /**
+   * Builds a torrent under {@code root} with the given paths relative to the album folder. With no
+   * paths, the album contains one.mp3 and two.txt.
+   */
+  public LoopbackTorrent(Path root, String... paths) throws Exception {
     this.root = root;
-    local = TestEngine.start(root.resolve("engine"));
     seedDir = root.resolve("seed").toFile();
     // different bytes, so a different info hash, in every test: the application's engine, which
     // every test restarts, remembers per-torrent settings (such as a pause) by info hash
     salt = SALTS.incrementAndGet();
-    TestEngine.content(seedDir.toPath().resolve("album/one.mp3"), 40_000, salt);
-    TestEngine.content(seedDir.toPath().resolve("album/two.txt"), 20_000, ~salt);
-    album = TestEngine.torrent(new File(seedDir, "album"), create_torrent.v1_only);
+    Path folder = seedDir.toPath().resolve("album");
+    if (paths.length == 0) {
+      TestEngine.content(folder.resolve("one.mp3"), 40_000, salt);
+      TestEngine.content(folder.resolve("two.txt"), 20_000, ~salt);
+    } else {
+      for (int i = 0; i < paths.length; i++) {
+        TestEngine.content(folder.resolve(paths[i]), 40_000, salt + i);
+      }
+    }
+    album = TestEngine.torrent(folder.toFile(), create_torrent.v1_only);
+    local = TestEngine.start(root.resolve("engine"));
   }
 
   /** Where {@code album} is seeded; the seeder is stopped by {@link #close()}. */

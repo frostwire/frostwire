@@ -43,16 +43,18 @@ import com.frostwire.util.Logger;
 import com.frostwire.util.MimeDetector;
 import java.io.File;
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.apache.commons.io.FilenameUtils;
 
 /**
  * Listener that reacts to libtorrent download lifecycle events for the Android UI. When a torrent
  * finishes it pauses seeding if settings forbid it, refreshes the cached UI state, increments the
- * downloads-to-review counter, notifies the user, deletes leftover incomplete files, fixes {@code
- * .bin} suffixed file names, and (Android 10+) moves or scans the finished files into the public
- * Downloads folder through the media store. State changes are handed to the DOWNLOADER handler
- * thread so libtorrent's alert thread never touches UI state.
+ * downloads-to-review counter, notifies the user, deletes incomplete files, repairs spurious {@code
+ * .bin} suffixes, and (Android 10+) moves or scans the finished files into the public Downloads
+ * folder through the media store. State changes are handed to the DOWNLOADER handler thread so
+ * libtorrent's alert thread never touches UI state.
  */
 public final class UIBTDownloadListener implements BTDownloadListener {
 
@@ -73,17 +75,24 @@ public final class UIBTDownloadListener implements BTDownloadListener {
     File savePath = dl.getSavePath().getAbsoluteFile(); // e.g. "Downloads/FrostWire"
     Engine engine = Engine.instance();
     engine.notifyDownloadFinished(dl.getDisplayName(), savePath, dl.getInfoHash());
-    File torrentSaveFolder = dl.getContentSavePath();
     finalCleanup(dl, dl.getIncompleteFiles());
-    fixBinPaths(torrentSaveFolder);
+    List<TransferItem> items = dl.getItems();
+    // On Android 8 and 9 a memory card provider can append .bin to a file it creates.
+    if (!SystemUtils.hasAndroid10OrNewer()) {
+      Set<File> listed = new HashSet<>();
+      for (TransferItem item : items) {
+        listed.add(item.getFile().getAbsoluteFile());
+      }
+      fixBinPaths(dl.getContentSavePath(), listed);
+    }
 
     if (SystemUtils.hasAndroid10()) {
       // Only on Android10 it should copy the source file to the download folder via the media store
       // byte/stream mechanism, otherwise on Android 11 and up, the file api should work fine to
       // copy the files.
-      moveFinishedTransferItemsToMediaStoreAsync(dl, SystemUtils.hasAndroid10());
+      moveFinishedTransferItemsToMediaStoreAsync(items);
     } else {
-      TransferItemState.of(dl.getItems()).stream()
+      TransferItemState.of(items).stream()
           .filter(TransferItem::isComplete)
           .forEach(
               item -> {
@@ -126,12 +135,11 @@ public final class UIBTDownloadListener implements BTDownloadListener {
    * jlibtorrent's SessionManager alert loop thread while all the disk IO is happening
    */
   @RequiresApi(api = Build.VERSION_CODES.Q)
-  private static void moveFinishedTransferItemsToMediaStoreAsync(
-      BTDownload dl, boolean copyBytesToMediaStore) {
+  private static void moveFinishedTransferItemsToMediaStoreAsync(List<TransferItem> items) {
     // We write to /storage/emulated/0/Android/data/com.frostwire.android/files/
     // on Android10, therefore we need to use the media store to move
     // the downloaded files to the public Downloads/FrostWire folder
-    TransferItemState.of(dl.getItems()).stream()
+    TransferItemState.of(items).stream()
         .filter(TransferItem::isComplete)
         .forEach(
             item -> {
@@ -144,39 +152,27 @@ public final class UIBTDownloadListener implements BTDownloadListener {
               // disk IO sent to DOWNLOADER handler thread
               postToHandler(
                   SystemUtils.HandlerThreadName.DOWNLOADER,
-                  () ->
-                      Librarian.mediaStoreSaveToDownloads(
-                          sourceFile, destinationFile, copyBytesToMediaStore));
+                  () -> Librarian.mediaStoreSaveToDownloads(sourceFile, destinationFile, true));
             });
   }
 
-  // The torrent's folder,e.g. Torrent Data/<foo folder>, not Torrent Data.
-  private static void fixBinPaths(File torrentContentsFolder) {
-    if (torrentContentsFolder != null && torrentContentsFolder.isDirectory()) {
-      File[] files = torrentContentsFolder.listFiles();
-      if (files == null) {
-        return;
-      }
-      for (File f : files) {
-        if (f.isDirectory()) {
-          fixBinPaths(f);
-        } else if (f.getAbsolutePath().endsWith(".bin")) {
-          String fileNameWithoutBin = f.getName().replace(".bin", "");
-          File renamed = new File(torrentContentsFolder, fileNameWithoutBin);
-          boolean renameSuccess = f.renameTo(renamed);
-          if (!renameSuccess) {
-            LOG.error(
-                "UIBTDownloadListener.fixBinPaths: failed to rename "
-                    + fileNameWithoutBin
-                    + " to "
-                    + renamed.getName());
-          } else {
-            LOG.info(
-                "UIBTDownloadListener.fixBinPaths: success renaming "
-                    + fileNameWithoutBin
-                    + " to "
-                    + renamed.getName());
-          }
+  /**
+   * Takes the extra {@code .bin} off the files of the folder that should have a name listed in the
+   * torrent, when nothing was written under that name. Listed files are never renamed.
+   */
+  private static void fixBinPaths(File folder, Set<File> listed) {
+    File[] files = folder == null ? null : folder.listFiles();
+    if (files == null) {
+      return; // no folder: a torrent of one file
+    }
+    for (File file : files) {
+      if (file.isDirectory()) {
+        fixBinPaths(file, listed);
+      } else if (file.getName().endsWith(".bin") && !listed.contains(file)) {
+        File target = new File(folder, FilenameUtils.removeExtension(file.getName()));
+        // the length of a missing file is 0
+        if (listed.contains(target) && target.length() == 0 && !file.renameTo(target)) {
+          LOG.error("Could not rename " + file + " to " + target);
         }
       }
     }

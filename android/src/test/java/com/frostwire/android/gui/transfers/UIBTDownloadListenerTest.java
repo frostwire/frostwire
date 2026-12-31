@@ -7,6 +7,7 @@
 
 package com.frostwire.android.gui.transfers;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,6 +36,8 @@ import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTDownload;
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.After;
@@ -82,7 +85,6 @@ public class UIBTDownloadListenerTest {
               ((Runnable) call.getArgument(1)).run();
               return null;
             });
-    torrent = new LoopbackTorrent(tmp.newFolder("root").toPath());
     config = mock(ConfigurationManager.class);
     network = mock(NetworkManager.class);
     engine = mock(Engine.class);
@@ -103,12 +105,19 @@ public class UIBTDownloadListenerTest {
     engineStatic.close();
     networkStatic.close();
     configStatic.close();
-    torrent.close();
+    if (torrent != null) {
+      torrent.close();
+    }
     system.close();
   }
 
-  private BTDownload completed() throws Exception {
-    BTDownload dl = torrent.add(null, true);
+  private BTDownload add(boolean withSeeder, String... paths) throws Exception {
+    torrent = new LoopbackTorrent(tmp.newFolder("root").toPath(), paths);
+    return torrent.add(null, withSeeder);
+  }
+
+  private BTDownload completed(String... paths) throws Exception {
+    BTDownload dl = add(true, paths);
     TestEngine.await(
         () -> {
           dl.refreshStatusCache();
@@ -233,26 +242,81 @@ public class UIBTDownloadListenerTest {
     }
   }
 
+  /** A listed .bin file keeps its bytes even when its shorter name is also listed. */
   @Test
-  public void leftoverBinFilesInTheTransferFolderAreRenamed() throws Exception {
-    seedFinishedTorrents(true, false, true);
-    BTDownload dl = completed();
-    File folder = dl.getContentSavePath();
-    File nested = new File(folder, "nested");
-    assertTrue(nested.mkdirs());
-    Files.write(new File(folder, "song.mp3.bin").toPath(), new byte[] {1});
-    Files.write(new File(nested, "deep.txt.bin").toPath(), new byte[] {2});
+  @Config(sdk = 28)
+  public void finishedTorrentKeepsItsBinFiles() throws Exception {
+    String[] names = {"disc.bin", "disc.cue", "game.bin", "game"};
+    BTDownload dl = completed(names);
+    Path folder = dl.getContentSavePath().toPath();
+    Path seed = torrent.seedDir.toPath().resolve("album");
 
     listener.finished(dl);
 
-    assertTrue(new File(folder, "song.mp3").isFile());
-    assertFalse(new File(folder, "song.mp3.bin").exists());
-    assertTrue(new File(nested, "deep.txt").isFile());
+    for (String name : names) {
+      assertArrayEquals(
+          name, Files.readAllBytes(seed.resolve(name)), Files.readAllBytes(folder.resolve(name)));
+    }
+    assertFalse(Files.exists(folder.resolve("disc")));
+  }
+
+  @Test
+  @Config(sdk = 28)
+  public void listedBinIsKeptEvenWhenTheShorterListedFileIsMissing() throws Exception {
+    BTDownload dl = add(false, "game.bin", "game");
+    Path folder = Files.createDirectories(dl.getContentSavePath().toPath());
+    Path game = Files.write(folder.resolve("game.bin"), new byte[] {1});
+    // Keep the staged file through incomplete-file cleanup.
+    Files.setLastModifiedTime(game, FileTime.fromMillis(1));
+
+    listener.finished(dl);
+
+    assertArrayEquals(new byte[] {1}, Files.readAllBytes(game));
+    assertFalse(Files.exists(folder.resolve("game")));
+  }
+
+  /** Only the extra suffix is removed, and only at the path listed in the torrent. */
+  @Test
+  @Config(sdk = 28)
+  public void emptyAndMissingFilesGetTheContentOfTheirBinFile() throws Exception {
+    // Stage the card provider's files without a seeder holding the destinations open.
+    BTDownload dl = add(false, "one.mp3", "nested/song.bin.mp3");
+    Path folder = dl.getContentSavePath().toPath();
+    Path nested = Files.createDirectories(folder.resolve("nested"));
+    Path one = Files.createFile(folder.resolve("one.mp3"));
+    // Keep the placeholder through the separate cleanup of this download's incomplete files.
+    Files.setLastModifiedTime(one, FileTime.fromMillis(1));
+    Path extra = Files.write(folder.resolve("one.mp3.bin"), new byte[] {1});
+    Path song = Files.write(nested.resolve("song.bin.mp3.bin"), new byte[] {2});
+    Path unrelated = Files.write(nested.resolve("one.mp3.bin"), new byte[] {3});
+
+    listener.finished(dl);
+
+    assertArrayEquals(new byte[] {1}, Files.readAllBytes(one));
+    assertFalse(Files.exists(extra));
+    assertArrayEquals(new byte[] {2}, Files.readAllBytes(nested.resolve("song.bin.mp3")));
+    assertFalse(Files.exists(song));
+    assertArrayEquals(new byte[] {3}, Files.readAllBytes(unrelated));
+  }
+
+  /** An extra .bin file cannot replace a downloaded file with content. */
+  @Test
+  @Config(sdk = 28)
+  public void aNonemptyFileIsNeverReplaced() throws Exception {
+    BTDownload dl = completed();
+    Path one = dl.getContentSavePath().toPath().resolve("one.mp3");
+    byte[] original = Files.readAllBytes(torrent.seedDir.toPath().resolve("album/one.mp3"));
+    Path extra = Files.write(one.resolveSibling("one.mp3.bin"), new byte[] {1});
+
+    listener.finished(dl);
+
+    assertArrayEquals(original, Files.readAllBytes(one));
+    assertArrayEquals(new byte[] {1}, Files.readAllBytes(extra));
   }
 
   @Test
   public void aRemovedTransferDeletesItsIncompleteFilesAndEmptyFolders() throws Exception {
-    BTDownload dl = torrent.add(null, false);
+    BTDownload dl = add(false);
     File save = dl.getSavePath();
     File leftover = new File(new File(save, "album"), "partial.part");
     assertTrue(leftover.getParentFile().mkdirs());
@@ -272,7 +336,7 @@ public class UIBTDownloadListenerTest {
 
   @Test
   public void aRemovedTransferWithoutLeftoversStillTidiesItsFolder() throws Exception {
-    BTDownload dl = torrent.add(null, false);
+    BTDownload dl = add(false);
 
     listener.removed(dl, null);
     listener.removed(dl, new HashSet<>());
@@ -282,7 +346,7 @@ public class UIBTDownloadListenerTest {
 
   @Test
   public void aRemovalRunsOnABackgroundThreadWhenItIsAskedFromTheUiThread() throws Exception {
-    BTDownload dl = torrent.add(null, false);
+    BTDownload dl = add(false);
     system.when(SystemUtils::isUIThread).thenReturn(true, false);
 
     listener.removed(dl, new HashSet<>());
@@ -294,7 +358,7 @@ public class UIBTDownloadListenerTest {
 
   @Test
   public void aStateChangeRefreshesTheSharedWrapperOnTheDownloaderThread() throws Exception {
-    BTDownload dl = torrent.add(null, false);
+    BTDownload dl = add(false);
     UIBittorrentDownload ui = mock(UIBittorrentDownload.class);
     when(manager.getBittorrentDownload(dl.getInfoHash())).thenReturn(ui);
 
@@ -310,7 +374,7 @@ public class UIBTDownloadListenerTest {
   @Test
   public void aStateChangeOfATransferThatIsNotInTheListOnlyRefreshesItsOwnStatus()
       throws Exception {
-    BTDownload dl = torrent.add(null, false);
+    BTDownload dl = add(false);
     when(manager.getBittorrentDownload(anyString())).thenReturn(null);
 
     listener.stateChanged(dl);
