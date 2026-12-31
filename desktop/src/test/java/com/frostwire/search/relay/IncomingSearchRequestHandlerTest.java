@@ -299,6 +299,104 @@ class IncomingSearchRequestHandlerTest {
   }
 
   @Test
+  void streamedSearchFitsEncodedNamesInRelayFrames() throws Exception {
+    // Four rows with ordinary names were already too large for a relay.
+    verifyRelayable(Collections.nCopies(4, "ubuntu 24.04 desktop amd64.iso"));
+    for (String padding : List.of("a", "\"", "界")) {
+      List<String> names = new ArrayList<>();
+      for (int i = 0; i < 25; i++) {
+        names.add("ubuntu " + (100 + i) + padding.repeat(50));
+      }
+      verifyRelayable(names);
+    }
+  }
+
+  private static void verifyRelayable(List<String> names) throws Exception {
+    for (byte[] payload : verifiedSearchPayloads(names, true)) {
+      assertTrue(payload.length <= CatalogManifestPages.PAGE_BUDGET_BYTES);
+    }
+  }
+
+  @Test
+  void compactSearchRowsStillStreamFiveAtATime() {
+    // LocalSharedTorrent always adds a node ID. Use only the required wire fields here.
+    RemoteSearchResponse.Builder builder =
+        RemoteSearchResponse.builder()
+            .nonce(new byte[32])
+            .timestamp(1700000000L)
+            .signature(new byte[64]);
+    for (int i = 0; i < 12; i++) {
+      builder.addRow(new byte[20], "a" + i, 1L, 1, new byte[32]);
+    }
+    List<Integer> sizes = new ArrayList<>();
+    for (List<RemoteSearchResponse.Row> chunk :
+        IncomingSearchRequestHandler.splitSearchResponse(builder.build())) {
+      sizes.add(chunk.size());
+    }
+    assertEquals(List.of(5, 5, 2), sizes);
+  }
+
+  @Test
+  void oversizedSearchRowTravelsAloneForDirectSessions() throws Exception {
+    List<byte[]> payloads =
+        verifiedSearchPayloads(List.of("ubuntu a", "ubuntu " + "x".repeat(1000), "ubuntu b"), true);
+    assertEquals(3, payloads.size());
+    assertTrue(payloads.get(1).length > CatalogManifestPages.PAGE_BUDGET_BYTES);
+  }
+
+  @Test
+  void emptyAndSmallSearchAnswersStayInOneFrame() throws Exception {
+    assertEquals(1, verifiedSearchPayloads(Collections.emptyList(), true).size());
+    assertEquals(1, verifiedSearchPayloads(List.of("ubuntu a", "ubuntu b"), true).size());
+  }
+
+  @Test
+  void withoutHandlerIdentityTheOriginalSignedAnswerIsSentWhole() throws Exception {
+    assertEquals(1, verifiedSearchPayloads(Collections.nCopies(12, "ubuntu"), false).size());
+  }
+
+  private static List<byte[]> verifiedSearchPayloads(List<String> names, boolean canSign)
+      throws Exception {
+    KeyPair requester = generateEd25519KeyPair();
+    byte[] requesterPub = rawPub(requester);
+    IdentityKeys holder = PowTestIdentities.next();
+    InMemoryLocalIndex index = new InMemoryLocalIndex();
+    for (String name : names) {
+      index.torrents.add(torrent(name, 500L, 1));
+    }
+    RelaySearchService service =
+        new RelaySearchService(index, holder, ShareVisibilityPolicy.INCLUDE_ALL);
+    CapturingTransport transport = new CapturingTransport();
+    IncomingSearchRequestHandler handler =
+        new IncomingSearchRequestHandler(transport, service, null, canSign ? holder : null);
+    handler.start();
+    RemoteSearchRequest request =
+        signedRequest(requester, "ubuntu", 25, 1, new byte[][] {requesterPub});
+    transport.deliver(requesterPub, SearchPayloadCodec.encodeRequest(request));
+
+    List<byte[]> payloads = new ArrayList<>();
+    List<String> received = new ArrayList<>();
+    Signature verifier = IdentityKeys.softwareSignature("Ed25519");
+    verifier.initVerify(holder.ed25519().getPublic());
+    for (CapturingTransport.SentPayload sent : transport.sent) {
+      RemoteSearchResponse chunk = SearchPayloadCodec.decodeResponse(sent.payload);
+      assertNotNull(chunk);
+      assertArrayEquals(request.nonce(), chunk.nonce());
+      assertEquals(payloads.size(), chunk.chunkIndex());
+      assertEquals(payloads.size() == transport.sent.size() - 1, chunk.isFinalChunk());
+      verifier.update(chunk.canonicalBytes());
+      assertTrue(verifier.verify(chunk.signature()));
+      for (RemoteSearchResponse.Row row : chunk.rows()) {
+        assertArrayEquals(index.torrents.get(received.size()).infoHash(), row.infoHash);
+        received.add(row.name);
+      }
+      payloads.add(sent.payload);
+    }
+    assertEquals(names, received);
+    return payloads;
+  }
+
+  @Test
   void streamedChunksKeepTheBrowsableCatalogFlag() throws Exception {
     KeyPair requesterKey = generateEd25519KeyPair();
     byte[] requesterPub = rawPub(requesterKey);
@@ -727,9 +825,9 @@ class IncomingSearchRequestHandlerTest {
         new IncomingSearchRequestHandler(transport, service, null, holder, index);
     RemoteSearchRequest request = signedRequest(requester, "ubuntu", 25, 1, new byte[0][]);
     handler.onPayload(rawPub(requester), SearchPayloadCodec.encodeRequest(request), 0);
-    assertEquals(5, transport.sent.size());
     int rows = 0;
     for (CapturingTransport.SentPayload sent : transport.sent) {
+      assertTrue(sent.payload.length <= CatalogManifestPages.PAGE_BUDGET_BYTES);
       RemoteSearchResponse response = SearchPayloadCodec.decodeResponse(sent.payload);
       for (RemoteSearchResponse.Row row : response.rows()) {
         assertEquals(List.of("127.0.0.1:6881"), row.seederEndpoints);

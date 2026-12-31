@@ -23,6 +23,7 @@ import com.frostwire.search.relay.RemoteCatalogBrowseRequest;
 import com.frostwire.search.relay.RemoteIndexFetcher;
 import com.frostwire.search.relay.RemoteSearchRequest;
 import com.frostwire.search.relay.RemoteSearchResponse;
+import com.frostwire.search.relay.RemoteSearchResponse.Row;
 import com.frostwire.search.relay.SearchPayloadCodec;
 import com.frostwire.search.relay.ShareVisibility;
 import com.frostwire.search.relay.ShareVisibilityPolicy;
@@ -741,60 +742,87 @@ public final class IncomingSearchRequestHandler
     }
   }
 
-  /**
-   * Stream large result sets as signed RESULT chunks ending with {@code final=true}. Small sets
-   * stay a single frame.
-   */
-  private void sendSearchResponse(byte[] requesterPub, RemoteSearchResponse full) {
-    List<RemoteSearchResponse.Row> rows = full.rows();
-    for (RemoteSearchResponse.Row row : rows) {
-      if (!searchService.isPubliclyShared(Hex.encode(row.infoHash)) || !canSend()) {
-        return;
+  /** Pack rows in order, allowing a single oversized row through for direct sessions. */
+  public static List<List<Row>> splitSearchResponse(RemoteSearchResponse full) {
+    List<Row> rows = full.rows();
+    List<List<Row>> chunks = new ArrayList<>();
+    // Even one chunk per row fits MAX_STREAM_CHUNKS because the builder limits rows
+    // to RemoteSearchRequest.MAX_LIMIT.
+    int start = 0;
+    for (int i = 1; i < rows.size(); i++) {
+      if (i - start == RemoteSearchResponse.DEFAULT_STREAM_CHUNK_SIZE
+          || !fitsSearchChunk(full, rows.subList(start, i + 1))) {
+        chunks.add(rows.subList(start, i));
+        start = i;
       }
     }
-    int chunkSize = RemoteSearchResponse.DEFAULT_STREAM_CHUNK_SIZE;
-    if (rows.size() <= chunkSize || identity == null) {
-      byte[] responseBytes = SearchPayloadCodec.encodeResponse(full);
-      if (!send(requesterPub, MeshProtocolId.SEARCH, responseBytes)) {
+    // An empty answer still needs a final frame.
+    chunks.add(rows.subList(start, rows.size()));
+    return chunks;
+  }
+
+  private static boolean fitsSearchChunk(RemoteSearchResponse full, List<Row> rows) {
+    // Reserve the widest index and the longer final=false flag.
+    RemoteSearchResponse candidate =
+        searchChunk(full, rows, RemoteSearchResponse.MAX_STREAM_CHUNKS - 1, false).build();
+    return SearchPayloadCodec.encodeResponse(candidate).length
+        <= CatalogManifestPages.PAGE_BUDGET_BYTES;
+  }
+
+  private static RemoteSearchResponse.Builder searchChunk(
+      RemoteSearchResponse full, List<Row> rows, int index, boolean isFinal) {
+    RemoteSearchResponse.Builder builder =
+        RemoteSearchResponse.builder()
+            .version(full.version())
+            .nonce(full.nonce())
+            .timestamp(full.timestamp())
+            .chunkIndex(index)
+            .finalChunk(isFinal)
+            .signature(new byte[64]);
+    for (Row row : rows) {
+      builder.addRow(
+          row.infoHash,
+          row.name,
+          row.sizeBytes,
+          row.fileCount,
+          row.publisherEd25519Pub,
+          row.publisherNodeId,
+          row.matchedFile,
+          row.seederEndpoints,
+          row.publicCatalog);
+    }
+    return builder;
+  }
+
+  private void sendSearchResponse(byte[] requesterPub, RemoteSearchResponse full) {
+    List<List<Row>> chunks =
+        identity == null ? Collections.singletonList(full.rows()) : splitSearchResponse(full);
+    for (List<Row> rows : chunks) {
+      for (Row row : rows) {
+        if (!searchService.isPubliclyShared(Hex.encode(row.infoHash)) || !canSend()) {
+          return;
+        }
+      }
+    }
+    if (chunks.size() == 1) {
+      if (!send(requesterPub, MeshProtocolId.SEARCH, SearchPayloadCodec.encodeResponse(full))) {
         LOG.debug("Could not route search response to requester " + Hex.encode(requesterPub));
       }
       return;
     }
-    int total = rows.size();
-    int chunks = (total + chunkSize - 1) / chunkSize;
-    long ts = full.timestamp();
-    byte[] nonce = full.nonce();
-    for (int i = 0; i < chunks; i++) {
+    for (int i = 0; i < chunks.size(); i++) {
       if (!canSend()) {
         return;
       }
-      int from = i * chunkSize;
-      int to = Math.min(from + chunkSize, total);
-      boolean isFinal = i == chunks - 1;
-      try {
-        RemoteSearchResponse.Builder b =
-            RemoteSearchResponse.builder()
-                .nonce(nonce)
-                .timestamp(ts)
-                .chunkIndex(i)
-                .finalChunk(isFinal);
-        for (int r = from; r < to; r++) {
-          RemoteSearchResponse.Row row = rows.get(r);
-          if (!searchService.isPubliclyShared(Hex.encode(row.infoHash))) {
-            return;
-          }
-          b.addRow(
-              row.infoHash,
-              row.name,
-              row.sizeBytes,
-              row.fileCount,
-              row.publisherEd25519Pub,
-              row.publisherNodeId,
-              row.matchedFile,
-              row.seederEndpoints,
-              row.publicCatalog);
+      List<Row> rows = chunks.get(i);
+      for (Row row : rows) {
+        if (!searchService.isPubliclyShared(Hex.encode(row.infoHash))) {
+          return;
         }
-        RemoteSearchResponse unsigned = b.signature(new byte[64]).build();
+      }
+      try {
+        RemoteSearchResponse.Builder b = searchChunk(full, rows, i, i == chunks.size() - 1);
+        RemoteSearchResponse unsigned = b.build();
         Signature signer = IdentityKeys.softwareSignature("Ed25519");
         signer.initSign(identity.ed25519().getPrivate());
         signer.update(unsigned.canonicalBytes());
