@@ -70,6 +70,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Opening the first search tab takes less work on the UI thread. FrostWire no longer builds a link that the tab never uses
    - fix:The first search no longer waits for the Search tools icons to load. FrostWire prepares both icons during startup (#1769)
    - fix:Search suggestions open with less delay on long lists. FrostWire sizes the popup without measuring every suggestion (#1733)
+   - fix:Moving keyboard focus to a tab for the first time takes less work. FrostWire prepares the tab outline during startup (#1771)
    - fix:Videos and music from video links download many times faster from the largest video website, which slowed FrostWire down to about the speed the video plays at
    - fix:The window responds sooner while results arrive in a long list of search results: each new one no longer makes FrostWire number all the rows below it again
    - fix:The window responds sooner while FrostWire starts with many torrents, most of all in Lite mode on computers with two processor cores. It no longer writes an error to its log each time it looks at an ordinary torrent, asks about the files of a torrent all at once, and in Lite mode reads file icons only when they are needed (#1760)
