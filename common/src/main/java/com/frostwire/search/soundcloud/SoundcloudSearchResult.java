@@ -18,13 +18,6 @@
 
 package com.frostwire.search.soundcloud;
 
-import com.frostwire.mp3.ID3Wrapper;
-import com.frostwire.mp3.ID3v1Tag;
-import com.frostwire.mp3.ID3v23Tag;
-import com.frostwire.mp3.InvalidDataException;
-import com.frostwire.mp3.Mp3File;
-import com.frostwire.mp3.NotSupportedException;
-import com.frostwire.mp3.UnsupportedTagException;
 import com.frostwire.platform.Platforms;
 import com.frostwire.search.AbstractFileSearchResult;
 import com.frostwire.search.HttpSearchResult;
@@ -261,15 +254,8 @@ public final class SoundcloudSearchResult extends AbstractFileSearchResult
     // http://i1.sndcdn.com/artworks-000019588274-le8r71-crop.jpg?be0edad
     // https://i1.sndcdn.com/artworks-000019588274-le8r71-t500x500.jpg
     // https://i1.sndcdn.com/avatars-000081692254-cxjo72-t500x500.jpg?2aaad5e
-    String url = null;
-    if (str != null) {
-      try {
-        url = str.substring(0, str.indexOf("-large.")) + "-t300x300.jpg";
-      } catch (Throwable e) {
-        // ignore
-      }
-    }
-    return url;
+    int size = str == null ? -1 : str.indexOf("-large.");
+    return size < 0 ? null : str.substring(0, size) + "-t300x300.jpg";
   }
 
   private long buildDate(String str) {
@@ -303,38 +289,5 @@ public final class SoundcloudSearchResult extends AbstractFileSearchResult
    */
   public String getHash() {
     return hash;
-  }
-
-  /**
-   * Rewrites a downloaded MP3 with fresh ID3 tags describing the SoundCloud track: an ID3v1 and an
-   * ID3v2.3 tag with title, artist (the uploader), an album string "uploader: title via
-   * SoundCloud.com", the track page URL, and the cover image, with padding enabled. The audio data
-   * is kept.
-   *
-   * @param mp3Filename path of the downloaded MP3
-   * @param mp3outputFilename path the tagged copy is written to
-   * @param imageBytes cover image bytes, embedded as {@code image/jpg}
-   * @param sr the track whose metadata is written
-   * @return always {@code true}; failures are reported by exceptions
-   * @throws IOException if reading or writing a file fails
-   * @throws UnsupportedTagException if the source file has a tag the library cannot handle
-   * @throws InvalidDataException if the source file is not valid MP3 data
-   * @throws NotSupportedException if a tag cannot be written
-   */
-  public static boolean prepareMP3File(
-      String mp3Filename, String mp3outputFilename, byte[] imageBytes, SoundcloudSearchResult sr)
-      throws IOException, UnsupportedTagException, InvalidDataException, NotSupportedException {
-    Mp3File mp3 = new Mp3File(mp3Filename);
-    ID3Wrapper newId3Wrapper = new ID3Wrapper(new ID3v1Tag(), new ID3v23Tag());
-    newId3Wrapper.setAlbum(sr.getUsername() + ": " + sr.getDisplayName() + " via SoundCloud.com");
-    newId3Wrapper.setArtist(sr.getUsername());
-    newId3Wrapper.setTitle(sr.getDisplayName());
-    newId3Wrapper.setAlbumImage(imageBytes, "image/jpg");
-    newId3Wrapper.setUrl(sr.getDetailsUrl());
-    newId3Wrapper.getId3v2Tag().setPadding(true);
-    mp3.setId3v1Tag(newId3Wrapper.getId3v1Tag());
-    mp3.setId3v2Tag(newId3Wrapper.getId3v2Tag());
-    mp3.save(mp3outputFilename);
-    return true;
   }
 }

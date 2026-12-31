@@ -19,7 +19,6 @@
 package com.frostwire.transfers;
 
 import com.frostwire.search.soundcloud.SoundcloudSearchResult;
-import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.http.HttpClient;
 import java.io.File;
@@ -28,15 +27,15 @@ import java.util.Map;
 
 /**
  * Download of a SoundCloud track. A progressive MP3 is downloaded as a plain file and, if it is at
- * most 20 MB, rewritten with ID3 tags and cover art before it is moved to its final place; an HLS
- * track is assembled by {@link HlsAudioDownloader} into an M4A file and is not tagged.
+ * most 20 MB, rewritten with ID3 tags and any available cover art before it is moved to its final
+ * place. An HLS track is assembled by {@link HlsAudioDownloader} into an untagged M4A file.
  *
  * @author gubatron
  * @author aldenml
  */
 public class SoundcloudDownload extends HttpDownload {
   private static final Logger LOG = Logger.getLogger(SoundcloudDownload.class);
-  private static final long COVERART_FETCH_THRESHOLD = 20971520; // 20MB
+  private static final long MAX_TAGGING_SIZE = 20L * 1024 * 1024;
   private final SoundcloudSearchResult sr;
 
   /**
@@ -52,41 +51,25 @@ public class SoundcloudDownload extends HttpDownload {
     this.sr = sr;
   }
 
-  private static void downloadAndUpdateCoverArt(SoundcloudSearchResult sr, File file) {
-    if (file != null && file.exists() && file.length() <= COVERART_FETCH_THRESHOLD) {
-      byte[] cover = downloadCoverArt(sr.getThumbnailUrl());
-      if (cover != null && cover.length > 0) {
-        File temp = new File(file.getAbsolutePath() + ".tmp");
-        if (file.renameTo(temp)) {
-          if (setAlbumArt(sr, cover, temp.getAbsolutePath(), file.getAbsolutePath())) {
-            temp.delete();
-          } else {
-            temp.renameTo(file);
-          }
-        } else {
-          LOG.warn("Error moving temporary file to stage one for cover update");
-        }
+  private static void tagMp3(SoundcloudSearchResult sr, File file) {
+    if (file == null || !file.exists() || file.length() > MAX_TAGGING_SIZE) {
+      return;
+    }
+    File tagged;
+    try {
+      tagged = File.createTempFile("soundcloud-", ".tmp", file.getParentFile());
+    } catch (IOException e) {
+      LOG.warn("Could not create a tagged copy of " + file, e);
+      return;
+    }
+    if (SoundcloudTags.write(sr, file, tagged)) {
+      if (tagged.renameTo(file)) {
+        return;
       }
+      LOG.warn("Could not replace SoundCloud download with tagged copy: " + file);
     }
-  }
-
-  /** Returns the whole picture, or null when it failed, broke off or is too large. */
-  static byte[] downloadCoverArt(String url) {
-    try {
-      return HttpClientFactory.getInstance(HttpClientFactory.HttpContext.MISC).getBytes(url, 3000);
-    } catch (Throwable e) {
-      LOG.error("Error downloading SoundCloud cover art (url=" + url + ")", e);
-    }
-    return null;
-  }
-
-  private static boolean setAlbumArt(
-      SoundcloudSearchResult sr, byte[] cover, String inPath, String outPath) {
-    try {
-      return SoundcloudSearchResult.prepareMP3File(inPath, outPath, cover, sr);
-    } catch (Throwable e) {
-      LOG.error("Error setting art information for soundcloud download", e);
-      return false;
+    if (!tagged.delete()) {
+      LOG.warn("Could not delete tagged SoundCloud copy: " + tagged);
     }
   }
 
@@ -121,7 +104,7 @@ public class SoundcloudDownload extends HttpDownload {
             + tempPath);
     // The HLS path produces AAC in an M4A container, not an MP3 with ID3 tags.
     if (!sr.isHls()) {
-      downloadAndUpdateCoverArt(sr, tempPath);
+      tagMp3(sr, tempPath);
     }
     LOG.info(
         "SoundcloudDownload.onFinishing() calling super.onFinishing() for: " + getDisplayName());

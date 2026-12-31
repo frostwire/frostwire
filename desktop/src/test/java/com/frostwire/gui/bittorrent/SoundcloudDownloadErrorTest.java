@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.frostwire.desktop.DesktopPlatform;
+import com.frostwire.mp3.SoundcloudTrack;
 import com.frostwire.platform.Platforms;
 import com.frostwire.search.soundcloud.SoundcloudFormat;
 import com.frostwire.search.soundcloud.SoundcloudItem;
@@ -51,6 +52,18 @@ class SoundcloudDownloadErrorTest {
   @AfterEach
   void tearDown() {
     SharingSettings.TORRENT_DATA_DIR_SETTING.setValue(previousDirectory);
+  }
+
+  @Test
+  void aTrackWithoutArtworkStillGetsTags() throws Exception {
+    SoundcloudDownload download = download(SoundcloudTrack.track(null));
+    waitFor(download, TransferState.ERROR);
+    download.holdFiles();
+    SoundcloudTrack.writeAudio(download.incompleteFile);
+
+    download.httpClient.getListener().onComplete(download.httpClient);
+
+    SoundcloudTrack.assertTrackTags(download.getSaveLocation());
   }
 
   @Test

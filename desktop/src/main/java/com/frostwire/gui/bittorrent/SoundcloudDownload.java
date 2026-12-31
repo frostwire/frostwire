@@ -18,11 +18,10 @@
 
 package com.frostwire.gui.bittorrent;
 
-import com.frostwire.mp3.*;
 import com.frostwire.search.soundcloud.SoundcloudSearchResult;
 import com.frostwire.transfers.HlsAudioDownloader;
+import com.frostwire.transfers.SoundcloudTags;
 import com.frostwire.transfers.TransferState;
-import com.frostwire.util.HttpClientFactory;
 import com.frostwire.util.Logger;
 import com.frostwire.util.ThreadPool;
 import com.frostwire.util.http.HttpClient;
@@ -38,8 +37,7 @@ import java.util.concurrent.Executor;
 /**
  * An HTTP transfer of a SoundCloud track (a direct stream or an HLS playlist). It downloads to a
  * temporary audio file, which can be previewed while the transfer is running, then tags the MP3
- * with the track's metadata and cover art (see {@link #prepareMP3File}) or simply renames the file
- * to its final name.
+ * with the track's metadata and any available cover before moving it to its final name.
  *
  * @author gubatron
  * @author aldenml
@@ -154,52 +152,6 @@ public class SoundcloudDownload extends HttpBTDownload {
     return sr.getHash().hashCode();
   }
 
-  private boolean setAlbumArt(String mp3Filename, String mp3outputFilename) {
-    if (sr.isHls()) {
-      return false; // AAC/M4A cannot be tagged by the MP3 ID3 writer.
-    }
-    try {
-      byte[] imageBytes =
-          HttpClientFactory.getInstance(HttpClientFactory.HttpContext.DOWNLOAD)
-              .getBytes(sr.getThumbnailUrl());
-      return prepareMP3File(mp3Filename, mp3outputFilename, imageBytes, sr);
-    } catch (Throwable e) {
-      return false;
-    }
-  }
-
-  /**
-   * Rewrites the ID3 tags of an MP3 file: a new ID3v1 tag and an ID3v2.3 tag (with padding) holding
-   * the track's title, artist, an album of the form {@code "user: title via SoundCloud.com"}, the
-   * track's page URL and the cover art, saved to a second file.
-   *
-   * @param mp3Filename path of the MP3 to read
-   * @param mp3outputFilename path the tagged copy is written to
-   * @param imageBytes cover art, tagged as {@code image/jpg}
-   * @param sr the SoundCloud track that supplies the tag values
-   * @return always true; failures are reported by the exceptions
-   * @throws IOException if the files can't be read or written
-   * @throws UnsupportedTagException if the MP3's existing tag is of an unsupported kind
-   * @throws InvalidDataException if the file is not valid MP3 data
-   * @throws NotSupportedException if the tag can't be written
-   */
-  public static boolean prepareMP3File(
-      String mp3Filename, String mp3outputFilename, byte[] imageBytes, SoundcloudSearchResult sr)
-      throws IOException, UnsupportedTagException, InvalidDataException, NotSupportedException {
-    Mp3File mp3 = new Mp3File(mp3Filename);
-    ID3Wrapper newId3Wrapper = new ID3Wrapper(new ID3v1Tag(), new ID3v23Tag());
-    newId3Wrapper.setAlbum(sr.getUsername() + ": " + sr.getDisplayName() + " via SoundCloud.com");
-    newId3Wrapper.setArtist(sr.getUsername());
-    newId3Wrapper.setTitle(sr.getDisplayName());
-    newId3Wrapper.setAlbumImage(imageBytes, "image/jpg");
-    newId3Wrapper.setUrl(sr.getDetailsUrl());
-    newId3Wrapper.getId3v2Tag().setPadding(true);
-    mp3.setId3v1Tag(newId3Wrapper.getId3v1Tag());
-    mp3.setId3v2Tag(newId3Wrapper.getId3v2Tag());
-    mp3.save(mp3outputFilename);
-    return true;
-  }
-
   @Override
   public File getPreviewFile() {
     if (isCompleted()) {
@@ -239,7 +191,7 @@ public class SoundcloudDownload extends HttpBTDownload {
     public void onComplete(HttpClient client) {
       if (state != TransferState.REDIRECTING) {
         File tagged = taggedFile();
-        boolean hasTags = setAlbumArt(incompleteFile.getAbsolutePath(), tagged.getAbsolutePath());
+        boolean hasTags = !sr.isHls() && SoundcloudTags.write(sr, incompleteFile, tagged);
         if (client.isCanceled()) {
           onCancel(client);
           return;

@@ -7,6 +7,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Songs, videos and files with a long title in Japanese, Chinese, Thai, Hindi and other scripts are saved. The download ended in an error, because the name was too long for the system
   - fix:A web, video or SoundCloud download goes on by itself after the connection was lost or the server stopped answering for a moment. One pause of 10 seconds could end it, even near the end of a large file
   - fix:Titles and artists in Japanese, Russian and other scripts are written correctly into new MP3s from SoundCloud. Music players showed garbled letters
+  - fix:SoundCloud MP3s up to 20 MB now include the title and artist even when the cover can't be downloaded
   - fix:Removing a video from a video link also stops the download of its sound, which some sites keep in a separate file. It went on to the end, and a sound that could not be put into the video was downloaded up to three times. Such a video is now shown as finished after its sound was added, or could not be
   - fix:A video of more than 4 GB whose sound comes in a separate file plays with its sound. The finished file had broken sound, and a broken picture after 4 GB
   - fix:A WebM video of more than 2 GB whose sound comes in a separate file gets its sound. It stayed silent

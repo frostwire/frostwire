@@ -42,9 +42,10 @@ class SoundcloudHlsDownloadWiringTest {
               source("../common/src/main/java/com/frostwire/transfers/SoundcloudDownload.java");
           String desktop =
               source("src/main/java/com/frostwire/gui/bittorrent/SoundcloudDownload.java");
-          assertTrue(shared.contains("if(!sr.isHls()){downloadAndUpdateCoverArt(sr,tempPath);}"));
+          assertTrue(shared.contains("if(!sr.isHls()){tagMp3(sr,tempPath);}"));
           assertTrue(desktop.contains("super(sr.getFilename(),sr.getSize(),\"\")"));
-          assertTrue(desktop.contains("if(sr.isHls()){returnfalse;"));
+          assertTrue(
+              desktop.contains("!sr.isHls()&&SoundcloudTags.write(sr,incompleteFile,tagged)"));
         });
   }
 

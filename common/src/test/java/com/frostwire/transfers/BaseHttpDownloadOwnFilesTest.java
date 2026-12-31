@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.frostwire.mp3.SoundcloudTrack;
 import com.frostwire.platform.DefaultFileSystem;
 import com.frostwire.platform.Platform;
 import com.frostwire.platform.Platforms;
@@ -61,6 +62,39 @@ class BaseHttpDownloadOwnFilesTest {
     Field field = Platforms.class.getDeclaredField("platform");
     field.setAccessible(true);
     return (AtomicReference<Platform>) field.get(null);
+  }
+
+  @Test
+  void soundcloudWithoutArtworkStillGetsTags() throws Exception {
+    finishSoundcloudTrack(null);
+  }
+
+  @Test
+  void soundcloudTaggingPreservesAnotherDownloadsTempFile() throws Exception {
+    SoundcloudDownload track = new SoundcloudDownload(SoundcloudTrack.track(null));
+    SoundcloudTrack.writeAudio(track.tempPath);
+    Download other = new Download(track.tempPath.getName() + ".tmp");
+    other.receive("two");
+
+    track.onFinishing();
+    other.finishNow();
+
+    SoundcloudTrack.assertTrackTags(track.getSavePath());
+    assertContent("two", other);
+  }
+
+  @Test
+  void soundcloudWithMissingArtworkStillGetsTags() throws Exception {
+    try (UnsteadyServer server = new UnsteadyServer()) {
+      finishSoundcloudTrack(server.url().replace("/file", "/missing-large.jpg"));
+    }
+  }
+
+  private static void finishSoundcloudTrack(String artwork) throws Exception {
+    SoundcloudDownload download = new SoundcloudDownload(SoundcloudTrack.track(artwork));
+    SoundcloudTrack.writeAudio(download.tempPath);
+    download.onFinishing();
+    SoundcloudTrack.assertTrackTags(download.getSavePath());
   }
 
   @Test

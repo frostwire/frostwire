@@ -20,9 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.frostwire.search.soundcloud.SoundcloudItem;
-import com.frostwire.search.soundcloud.SoundcloudSearchResult;
-import com.frostwire.util.JsonUtils;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -37,7 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
 class Mp3FileTest {
 
   /** MPEG-1 Layer III, 44100 Hz, stereo: 417-byte frames at 128 kbps, 522 at 160. */
-  private static final byte[] HEADER_128 = MpegFrameTest.header(MPEG_1, LAYER_III, 9, 0, 0, 0);
+  static final byte[] HEADER_128 = MpegFrameTest.header(MPEG_1, LAYER_III, 9, 0, 0, 0);
 
   private static final byte[] HEADER_160 = MpegFrameTest.header(MPEG_1, LAYER_III, 10, 0, 0, 0);
 
@@ -73,23 +70,6 @@ class Mp3FileTest {
     assertEquals(audio.length, file.getLength());
     assertTrue(file.getLastModified() > 0);
     assertEquals(dir.resolve("a.mp3").toString(), file.getFilename());
-  }
-
-  @Test
-  void soundcloudDownloadPreservesTitleAndArtist() throws Exception {
-    SoundcloudItem item =
-        JsonUtils.toObject(
-            "{\"title\":\"夜の歌\",\"user\":{\"username\":\"Мария\"}}", SoundcloudItem.class);
-    SoundcloudSearchResult result = new SoundcloudSearchResult(item, "client", "version");
-    Path input = write("track.mp3", frames(HEADER_128, 417, 10));
-    Path output = dir.resolve("tagged.mp3");
-
-    SoundcloudSearchResult.prepareMP3File(input.toString(), output.toString(), null, result);
-
-    ID3v2 tag = new Mp3File(output.toString()).getId3v2Tag();
-    assertEquals("夜の歌", tag.getTitle());
-    assertEquals("Мария", tag.getArtist());
-    assertEquals("Мария: 夜の歌 via SoundCloud.com", tag.getAlbum());
   }
 
   @Test
