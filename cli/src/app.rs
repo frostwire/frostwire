@@ -315,6 +315,12 @@ pub fn command_name(cmd: &Command) -> &'static str {
 /// The command's [`FwError`].
 pub fn run(cli: &Cli) -> Result<Done> {
     let home = Home::resolve(cli.home.as_deref())?;
+    if matches!(cli.command, Command::Start { .. })
+        && crate::setup::fresh(&home)
+        && (cli.json || !crate::setup::interactive(&home, Style::for_stream(cli.color, true))?)
+    {
+        crate::setup::save_new(&home, &crate::setup::unattended())?;
+    }
     crate::reports::begin(
         &home,
         match cli.command {
@@ -2402,10 +2408,14 @@ fn settings_reset(
         vec![key.unwrap_or_default()]
     };
     if all {
-        s = Settings::default();
+        s = crate::setup::unattended();
     } else {
-        for k in &keys {
-            s.reset_key(k)?;
+        let defaults = crate::setup::unattended();
+        match key {
+            Some("seed_ratio_limit") => s.seed_ratio_limit = defaults.seed_ratio_limit,
+            Some("seed_time_limit") => s.seed_time_limit = defaults.seed_time_limit,
+            Some("icebridge.share_seeding") => s.icebridge.share_seeding = Some(false),
+            _ => s.reset_key(key.unwrap_or_default())?,
         }
     }
     s.save(home)?;
@@ -2435,7 +2445,7 @@ fn settings_reset(
 }
 
 fn settings(home: &Home, c: &SettingsCommand, style: Style) -> Result<Done> {
-    let mut s = Settings::load(home)?;
+    let mut s = crate::setup::current(home)?;
     match c {
         SettingsCommand::List => settings_list(home, &s, style),
         SettingsCommand::Get { key } => {
@@ -2617,7 +2627,7 @@ fn check_external(s: &Settings) -> Result<()> {
 }
 
 fn i2p(home: &Home, c: &I2pCommand, style: Style) -> Result<Done> {
-    let mut s = Settings::load(home)?;
+    let mut s = crate::setup::current(home)?;
     let (command, running) = match c {
         I2pCommand::Status => ("i2p.status", client::ping(home).is_ok()),
         I2pCommand::Start {

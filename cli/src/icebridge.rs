@@ -344,7 +344,7 @@ pub(crate) fn forget(home: &Home) -> Result<()> {
 pub(crate) fn choose(home: &Home, on: bool) -> Result<()> {
     home.ensure()?;
     write_atomic(&recorded_file(home), b"", true)?;
-    let mut s = Settings::load(home)?;
+    let mut s = crate::setup::current(home)?;
     s.icebridge.enabled = Some(on);
     s.save(home)
 }

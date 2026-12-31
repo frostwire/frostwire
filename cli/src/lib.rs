@@ -75,6 +75,7 @@ pub mod schema;
 pub mod search;
 pub mod seeding;
 pub mod settings;
+pub mod setup;
 mod skill;
 pub mod transfer;
 pub mod units;
@@ -85,6 +86,16 @@ pub mod watch;
 
 use clap::Parser;
 use std::io::Write;
+
+fn wants_json(args: &[std::ffi::OsString]) -> bool {
+    args.iter().any(|a| a == "--json")
+        || std::env::var("FW_JSON").is_ok_and(|v| {
+            matches!(
+                v.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "y" | "on"
+            )
+        })
+}
 
 /// Runs `fw` with these arguments and returns the process exit status: parses, runs the
 /// command, prints the JSON document or the human text.
@@ -99,13 +110,13 @@ where
     T: Into<std::ffi::OsString> + Clone,
 {
     let args: Vec<std::ffi::OsString> = args.into_iter().map(Into::into).collect();
-    let json_requested = args.iter().any(|a| a == "--json")
-        || std::env::var("FW_JSON").is_ok_and(|v| {
-            matches!(
-                v.trim().to_ascii_lowercase().as_str(),
-                "1" | "true" | "yes" | "y" | "on"
-            )
-        });
+    let json_requested = wants_json(&args);
+    if args.len() == 1
+        && !json_requested
+        && let Some(code) = setup::welcome()
+    {
+        return code;
+    }
     let cli = match cli::Cli::try_parse_from(&args) {
         Ok(cli) => cli,
         Err(e) => {
