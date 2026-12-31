@@ -27,6 +27,7 @@ import com.frostwire.util.HtmlManipulator;
 import com.frostwire.util.Logger;
 import com.frostwire.util.UrlUtils;
 import java.time.DateTimeException;
+import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -65,6 +66,10 @@ public class TorrentDownloadSearchPattern implements SearchPattern {
       Pattern.compile("Size:\\s*([0-9][0-9.,]{0,15})\\s*([KMGTP]?i?B)\\b");
   private static final Pattern SEEDS = Pattern.compile("Seeds:\\s*([0-9][0-9,]{0,15})");
   private static final Pattern HASH = Pattern.compile("Hash:\\s*([0-9A-Fa-f]{40})\\b");
+
+  /** The site can keep the seed count of its last visit for years: older ones say nothing now. */
+  private static final Duration MAX_SEEDS_AGE = Duration.ofDays(90);
+
   private static final DateTimeFormatter PUB_DATE =
       DateTimeFormatter.ofPattern("d MMM yyyy HH:mm:ss Z", Locale.ENGLISH);
 
@@ -122,6 +127,7 @@ public class TorrentDownloadSearchPattern implements SearchPattern {
     String infoHash = hash.group(1).toLowerCase(Locale.ROOT);
     String magnet = UrlUtils.buildMagnetUrl(infoHash, name, DefaultTrackers.MAGNET_URL_PARAMETERS);
     String link = element(item, "link");
+    long published = pubDate(element(item, "pubDate"));
     String detailsUrl = link != null && link.trim().startsWith(SITE) ? link.trim() : SITE;
 
     return CompositeFileSearchResult.builder()
@@ -130,8 +136,9 @@ public class TorrentDownloadSearchPattern implements SearchPattern {
         .size(size(description))
         .detailsUrl(detailsUrl)
         .source(SOURCE)
-        .creationTime(pubDate(element(item, "pubDate")))
-        .torrent(magnet, infoHash, seeds(description), magnet)
+        .creationTime(published)
+        .torrent(
+            magnet, infoHash, seeds(description, published, System.currentTimeMillis()), magnet)
         .preliminary(false)
         .build();
   }
@@ -160,9 +167,14 @@ public class TorrentDownloadSearchPattern implements SearchPattern {
     }
   }
 
-  private static int seeds(String description) {
+  /**
+   * The seeds in the description, or 0 (unknown) when the torrent was published more than {@link
+   * #MAX_SEEDS_AGE} before {@code now} or at an unknown time (-1). Both are milliseconds since the
+   * epoch.
+   */
+  static int seeds(String description, long published, long now) {
     Matcher m = SEEDS.matcher(description);
-    if (!m.find()) {
+    if (now - published > MAX_SEEDS_AGE.toMillis() || !m.find()) {
       return 0;
     }
     try {

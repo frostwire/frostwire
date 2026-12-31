@@ -29,7 +29,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -83,7 +87,7 @@ class TorrentDownloadSearchPatternTest {
         "https://www.torrentdownload.info/Ubuntu-10-04-LTS-x64/A1425E0D6630336CDD9FB320F3FFF1030098975A",
         first.getDetailsUrl());
     assertEquals("a1425e0d6630336cdd9fb320f3fff1030098975a", first.getTorrentHash().get());
-    assertEquals(4341, first.getSeeds().get());
+    assertEquals(0, first.getSeeds().get(), "the count of 2011 says nothing about today");
     assertTrue(
         first
             .getTorrentUrl()
@@ -136,7 +140,27 @@ class TorrentDownloadSearchPatternTest {
     assertEquals("https://www.torrentdownload.info/", r.getDetailsUrl());
     assertEquals(-1, r.getSize());
     assertEquals(-1, r.getCreationTime());
-    assertEquals(Integer.MAX_VALUE, r.getSeeds().get());
+    assertEquals(0, r.getSeeds().get());
+  }
+
+  @Test
+  void onlyTheSeedsOfARecentTorrentAreShown() {
+    String today =
+        ZonedDateTime.now(ZoneOffset.UTC)
+            .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm:ss Z", Locale.ENGLISH));
+    String body =
+        item("x", "", today, "Seeds: 1,177 Hash: A1425E0D6630336CDD9FB320F3FFF1030098975A");
+    CompositeFileSearchResult r = (CompositeFileSearchResult) pattern.parseResults(body).get(0);
+    assertEquals(1177, r.getSeeds().get());
+
+    long now = Duration.ofDays(20_000).toMillis();
+    long limit = now - Duration.ofDays(90).toMillis();
+    assertEquals(177, TorrentDownloadSearchPattern.seeds("Seeds: 177", limit, now));
+    assertEquals(0, TorrentDownloadSearchPattern.seeds("Seeds: 1905", limit - 1, now));
+    assertEquals(0, TorrentDownloadSearchPattern.seeds("Seeds: 1905", -1, now));
+    assertEquals(0, TorrentDownloadSearchPattern.seeds("Size: 1 GB", now, now));
+    assertEquals(
+        Integer.MAX_VALUE, TorrentDownloadSearchPattern.seeds("Seeds: 99999999999", now, now));
   }
 
   @Test
