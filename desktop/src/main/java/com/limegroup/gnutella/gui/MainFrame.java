@@ -103,10 +103,7 @@ public final class MainFrame {
    */
   MainFrame(JFrame frame) {
     // starts the Frostwire update manager, and will trigger a task in 5 seconds.
-    // RELEASE
     UpdateManager.scheduleUpdateCheckTask(0);
-    // DEBUG
-    // UpdateManager.scheduleUpdateCheckTask(0,"http://update1.frostwire.com/example.php");
     FRAME = frame;
     new DropTarget(FRAME, new TransferHandlerDropTargetListener(DNDUtils.DEFAULT_TRANSFER_HANDLER));
     TABBED_PANE = new JPanel(new VisibleCardLayout());

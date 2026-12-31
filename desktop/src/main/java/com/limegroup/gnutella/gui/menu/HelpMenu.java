@@ -89,7 +89,7 @@ final class HelpMenu extends AbstractMenu {
     getMenu().add(cryptoCurrenciesMenu);
     addMenuItem(
         new OpenLinkAction(
-            "http://www.frostclick.com/wp/?from=frostwire"
+            "https://www.frostclick.com/wp/?from=frostwire"
                 + com.limegroup.gnutella.util.FrostWireUtils.getFrostWireVersion(),
             "FrostClick.com",
             I18n.tr("Free Legal Downloads")));

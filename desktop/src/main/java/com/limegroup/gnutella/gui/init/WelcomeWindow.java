@@ -100,7 +100,7 @@ final class WelcomeWindow extends SetupWindow {
     c.insets = new Insets(10, 10, 10, 0);
     panel.add(label3, c);
     URLLabel findMore =
-        new URLLabel("http://www.frostwire.com/scams", I18n.tr("Do not pay for FrostWire."));
+        new URLLabel("https://www.frostwire.com/scams", I18n.tr("Do not pay for FrostWire."));
     findMore.setFont(findMore.getFont().deriveFont(16f));
     c.anchor = GridBagConstraints.LINE_START;
     c.gridwidth = GridBagConstraints.REMAINDER;

@@ -59,7 +59,7 @@ class IntentPanel extends JPanel {
                 "FrostWire is a peer-to-peer program for sharing authorized files only.  Installing and using the program does not constitute a license for obtaining or distributing unauthorized content."),
             500);
     URLLabel findMore =
-        new URLLabel("http://www.frostwire.com/?id=terms", I18n.tr("Find out more..."));
+        new URLLabel("https://www.frostwire.com/?id=terms", I18n.tr("Find out more..."));
     Ditherer ditherer =
         new Ditherer(
             GUIUtils.hexToColor("E2E2E2"),

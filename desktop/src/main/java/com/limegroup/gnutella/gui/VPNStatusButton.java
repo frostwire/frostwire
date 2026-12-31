@@ -33,7 +33,7 @@ import javax.swing.*;
  * @author aldenml
  */
 public final class VPNStatusButton extends JPanel implements VPNStatusRefresher.VPNStatusListener {
-  static final String VPN_URL = "http://www.frostwire.com/vpn";
+  static final String VPN_URL = "https://www.frostwire.com/vpn";
   private final IconButton iconButton;
   private final VPNBitTorrentDisabledWarningLabel vpnDropGuardLabel;
   private boolean lastVPNStatus;

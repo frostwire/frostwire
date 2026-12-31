@@ -365,7 +365,7 @@ final class SlideControlsOverlay extends JPanel {
           UrlUtils.encode(JsonUtils.toJson(paymentOptions).replaceAll("\n", ""));
       paymentOptionsUrl =
           String.format(
-              "http://www.frostwire.com/tips/?method=%s&po=%s&title=%s",
+              "https://www.frostwire.com/tips/?method=%s&po=%s&title=%s",
               getDefaultPaymentMethod(paymentOptions),
               paymentOptionsJSON,
               UrlUtils.encode(workTitle));

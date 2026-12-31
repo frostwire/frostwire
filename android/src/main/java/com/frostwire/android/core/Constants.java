@@ -928,7 +928,7 @@ public final class Constants {
   public static final String SOCIAL_URL_GITHUB_PAGE = "https://github.com/frostwire/frostwire";
 
   /** URL of the FrostWire chat page. */
-  public static final String SOCIAL_URL_SLACK_PAGE = "http://www.frostwire.com/chat";
+  public static final String SOCIAL_URL_SLACK_PAGE = SUPPORT_URL;
 
   /** URL of the FrostWire blog. */
   public static final String FROSTWIRE_BLOG_URL = "https://blog.frostwire.com/";

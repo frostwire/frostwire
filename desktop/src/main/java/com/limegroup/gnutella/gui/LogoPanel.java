@@ -42,7 +42,7 @@ final class LogoPanel extends BoxPanel {
     this.addMouseListener(
         new MouseAdapter() {
           public void mouseClicked(MouseEvent me) {
-            GUIMediator.openURL("http://www.frostwire.com/?from=header");
+            GUIMediator.openURL("https://www.frostwire.com/?from=header");
           }
 
           public void mouseEntered(MouseEvent me) {

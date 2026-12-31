@@ -39,7 +39,7 @@ public class PaymentOptions implements Mappable<String, Map<String, String>> {
    * Example: bitcoin:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W
    *
    * <p>To be serialized as dictionary in the .torrent as follows paymentOptions: { bitcoin:
-   * "bitcoin:13hbpRfDT1HKmK4jejHgh7MM9W1NCPFT8v", paypalUrl: "http://frostwire.com/donate" }
+   * "bitcoin:13hbpRfDT1HKmK4jejHgh7MM9W1NCPFT8v", paypalUrl: "https://frostwire.com/donate" }
    */
   public final String bitcoin;
 
