@@ -69,11 +69,12 @@ class EncodedTextTest {
     assertNull(new EncodedText((byte) 2, bytes("A")).toString());
   }
 
-  /** ISO-8859-1 text that can't be encoded in ISO-8859-1 is written as UTF-8 instead. */
   @Test
-  void unencodableTextFallsBackToUtf8Bytes() {
-    assertArrayEquals(
-        "€uro".getBytes(StandardCharsets.UTF_8), new EncodedText((byte) 0, "€uro").toBytes());
+  void textOutsideLatin1UsesUtf16WithAByteOrderMark() {
+    EncodedText text = new EncodedText((byte) 0, "€uro");
+    assertEquals(1, text.getTextEncoding());
+    assertArrayEquals(bytes(0xfe, 0xff, Id3Bytes.utf16be("€uro")), text.toBytes());
+    assertEquals("€uro", text.toString());
   }
 
   @ParameterizedTest

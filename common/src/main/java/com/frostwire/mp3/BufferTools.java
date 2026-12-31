@@ -40,8 +40,7 @@ public class BufferTools {
   }
 
   /**
-   * Writes characters into an array one byte each; characters above 127 are stored as their low
-   * eight bits.
+   * Writes one byte per character, replacing characters above 255 with {@code ?}.
    *
    * @param s source text
    * @param offset first character to copy
@@ -53,10 +52,7 @@ public class BufferTools {
       String s, int offset, int length, byte[] bytes, int destOffset) {
     for (int i = 0; i < length; i++) {
       char ch = s.charAt(offset + i);
-      byte by;
-      if (ch < 128) by = (byte) ch;
-      else by = (byte) (ch - 256);
-      bytes[destOffset + i] = by;
+      bytes[destOffset + i] = (byte) (ch <= 255 ? ch : '?');
     }
   }
 

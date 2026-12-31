@@ -600,8 +600,7 @@ public abstract class AbstractID3v2Tag implements ID3v2 {
   }
 
   /**
-   * Sets the track by replacing the {@code TRCK} frame, written in ISO-8859-1 (encoding 0). Does
-   * nothing when the value is null or empty.
+   * Replaces the {@code TRCK} frame unless the track is null or empty.
    *
    * @param track the new track
    */
@@ -627,8 +626,7 @@ public abstract class AbstractID3v2Tag implements ID3v2 {
   }
 
   /**
-   * Sets the artist by replacing the {@code TPE1} frame, written in ISO-8859-1 (encoding 0). Does
-   * nothing when the value is null or empty.
+   * Replaces the {@code TPE1} frame unless the artist is null or empty.
    *
    * @param artist the new artist
    */
@@ -654,8 +652,7 @@ public abstract class AbstractID3v2Tag implements ID3v2 {
   }
 
   /**
-   * Sets the title by replacing the {@code TIT2} frame, written in ISO-8859-1 (encoding 0). Does
-   * nothing when the value is null or empty.
+   * Replaces the {@code TIT2} frame unless the title is null or empty.
    *
    * @param title the new title
    */
@@ -681,8 +678,7 @@ public abstract class AbstractID3v2Tag implements ID3v2 {
   }
 
   /**
-   * Sets the album by replacing the {@code TALB} frame, written in ISO-8859-1 (encoding 0). Does
-   * nothing when the value is null or empty.
+   * Replaces the {@code TALB} frame unless the album is null or empty.
    *
    * @param album the new album
    */
@@ -708,8 +704,7 @@ public abstract class AbstractID3v2Tag implements ID3v2 {
   }
 
   /**
-   * Sets the year by replacing the {@code TYER} frame, written in ISO-8859-1 (encoding 0). Does
-   * nothing when the value is null or empty.
+   * Replaces the {@code TYER} frame unless the year is null or empty.
    *
    * @param year the new year
    */
@@ -890,12 +885,13 @@ public abstract class AbstractID3v2Tag implements ID3v2 {
   public void setItunesComment(String itunesComment) {
     if (itunesComment != null && itunesComment.length() > 0) {
       invalidateDataLength();
+      EncodedText comment = new EncodedText((byte) 0, itunesComment);
       ID3v2CommentFrameData frameData =
           new ID3v2CommentFrameData(
               useFrameUnsynchronisation(),
               "eng",
-              new EncodedText((byte) 0, ITUNES_COMMENT_DESCRIPTION),
-              new EncodedText((byte) 0, itunesComment));
+              new EncodedText(comment.getTextEncoding(), ITUNES_COMMENT_DESCRIPTION),
+              comment);
       replaceCommentFrame(frameData, true);
     }
   }
@@ -913,8 +909,7 @@ public abstract class AbstractID3v2Tag implements ID3v2 {
   }
 
   /**
-   * Sets the composer by replacing the {@code TCOM} frame, written in ISO-8859-1 (encoding 0). Does
-   * nothing when the value is null or empty.
+   * Replaces the {@code TCOM} frame unless the composer is null or empty.
    *
    * @param composer the new composer
    */
@@ -940,8 +935,7 @@ public abstract class AbstractID3v2Tag implements ID3v2 {
   }
 
   /**
-   * Sets the original artist by replacing the {@code TOPE} frame, written in ISO-8859-1 (encoding
-   * 0). Does nothing when the value is null or empty.
+   * Replaces the {@code TOPE} frame unless the original artist is null or empty.
    *
    * @param originalArtist the new original artist
    */
@@ -968,8 +962,7 @@ public abstract class AbstractID3v2Tag implements ID3v2 {
   }
 
   /**
-   * Sets the copyright message by replacing the {@code TCOP} frame, written in ISO-8859-1 (encoding
-   * 0). Does nothing when the value is null or empty.
+   * Replaces the {@code TCOP} frame unless the copyright message is null or empty.
    *
    * @param copyright the new copyright message
    */
@@ -1021,8 +1014,7 @@ public abstract class AbstractID3v2Tag implements ID3v2 {
   }
 
   /**
-   * Sets the encoding software by replacing the {@code TENC} frame, written in ISO-8859-1 (encoding
-   * 0). Does nothing when the value is null or empty.
+   * Replaces the {@code TENC} frame unless the encoding software is null or empty.
    *
    * @param encoder the new encoding software
    */

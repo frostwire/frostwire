@@ -67,16 +67,20 @@ public class EncodedText {
   }
 
   /**
-   * Encodes a string with the charset of the given encoding byte, falling back to UTF-8 bytes when
-   * the string has characters the charset cannot hold.
+   * Uses UTF-16 with a byte order mark if the requested charset cannot represent the text.
    *
    * @param textEncoding the ID3v2 encoding byte, 0 to 3
-   * @param ascii the text to encode
+   * @param text the text to encode
    * @throws IllegalArgumentException when {@code textEncoding} is not 0 to 3
    */
-  public EncodedText(byte textEncoding, String ascii) {
+  public EncodedText(byte textEncoding, String text) {
+    Charset charset = Charset.forName(characterSetForTextEncoding(textEncoding));
+    if (!charset.newEncoder().canEncode(text)) {
+      textEncoding = TEXT_ENCODING_UTF_16;
+      charset = StandardCharsets.UTF_16;
+    }
     this.textEncoding = textEncoding;
-    value = stringToUnicodeBytes(ascii, characterSetForTextEncoding(textEncoding));
+    value = text.getBytes(charset);
   }
 
   /**
@@ -98,30 +102,6 @@ public class EncodedText {
     } catch (CharacterCodingException e) {
       return null;
     }
-  }
-
-  /**
-   * Encodes text; characters the charset cannot represent make the whole string fall back to UTF-8
-   * bytes.
-   *
-   * @param s the text
-   * @param characterSet a Java charset name
-   * @return the encoded bytes
-   */
-  public static byte[] stringToUnicodeBytes(String s, String characterSet) {
-    Charset charset = Charset.forName(characterSet);
-    CharsetEncoder encoder = charset.newEncoder();
-    ByteBuffer byteBuffer;
-    try {
-      byteBuffer = encoder.encode(CharBuffer.wrap(s));
-      return BufferTools.copyBuffer(byteBuffer.array(), 0, byteBuffer.limit());
-    } catch (CharacterCodingException e) {
-      return stringToUTF8Bytes(s);
-    }
-  }
-
-  private static byte[] stringToUTF8Bytes(String s) {
-    return s.getBytes(StandardCharsets.UTF_8);
   }
 
   private String characterSetForTextEncoding(byte textEncoding) {

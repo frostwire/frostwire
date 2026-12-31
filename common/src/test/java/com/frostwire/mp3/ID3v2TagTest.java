@@ -87,6 +87,36 @@ class ID3v2TagTest {
     assertEquals(spec.length, written.getLength());
   }
 
+  @Test
+  void v23WritesUnicodeTextAsUtf16() throws Exception {
+    ID3v23Tag written = new ID3v23Tag();
+    written.setTitle("夜の歌");
+    written.setArtist("Мария");
+    written.setAlbum("10 €");
+
+    ID3v23Tag read = new ID3v23Tag(written.toBytes());
+    assertEquals("夜の歌", read.getTitle());
+    assertEquals("Мария", read.getArtist());
+    assertEquals("10 €", read.getAlbum());
+    for (String id : new String[] {"TIT2", "TPE1", "TALB"}) {
+      assertEquals(1, frameData(read, id)[0], id);
+    }
+  }
+
+  @Test
+  void anUnpairedSurrogateIsReplaced() throws Exception {
+    ID3v23Tag tag = new ID3v23Tag();
+    tag.setTitle("A\uD800B");
+    assertEquals("A\uFFFDB", new ID3v23Tag(tag.toBytes()).getTitle());
+  }
+
+  @Test
+  void iTunesCommentAndDescriptionShareTheEncoding() throws Exception {
+    ID3v23Tag tag = new ID3v23Tag();
+    tag.setItunesComment("音量");
+    assertEquals("音量", new ID3v23Tag(tag.toBytes()).getItunesComment());
+  }
+
   @ParameterizedTest
   @ValueSource(ints = {3, 4})
   void everyFieldRoundTrips(int majorVersion) throws Exception {
@@ -96,6 +126,7 @@ class ID3v2TagTest {
     assertEquals(majorVersion + ".0", read.getVersion());
     assertFalse(read.getObseleteFormat());
     assertEquals("Títle", read.getTitle());
+    assertArrayEquals(bytes(0, "Títle"), frameData(read, "TIT2"));
     assertEquals("Artist", read.getArtist());
     assertEquals("Album", read.getAlbum());
     assertEquals("2001", read.getYear());
@@ -298,9 +329,12 @@ class ID3v2TagTest {
     assertEquals(200, ID3v2TagFactory.createTag(tag.toBytes()).getGenre());
   }
 
+  private static byte[] frameData(AbstractID3v2Tag tag, String id) {
+    return tag.getFrameSets().get(id).getFrames().get(0).getData();
+  }
+
   private static String textOf(AbstractID3v2Tag tag, String id) throws InvalidDataException {
-    byte[] data = tag.getFrameSets().get(id).getFrames().get(0).getData();
-    return new ID3v2TextFrameData(false, data).getText().toString();
+    return new ID3v2TextFrameData(false, frameData(tag, id)).getText().toString();
   }
 
   /** iTunes keeps loudness data in comments described "iTunNORM", "iTunSMPB" and so on. */

@@ -22,6 +22,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 /** ID3v1 and v1.1 tags: the fixed 128 bytes at the end of an MP3. */
 class ID3v1TagTest {
 
+  @Test
+  void charactersOutsideLatin1BecomeQuestionMarks() throws NoSuchTagException {
+    ID3v1Tag tag = new ID3v1Tag();
+    tag.setTitle("Café 東京");
+    assertEquals("Café ??", new ID3v1Tag(tag.toBytes()).getTitle());
+  }
+
   /** The v1.1 track number is an unsigned byte, 1 to 255; 128 and up used to read as negative. */
   @ParameterizedTest
   @ValueSource(ints = {1, 127, 128, 200, 255})
