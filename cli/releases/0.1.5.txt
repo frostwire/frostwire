@@ -2,7 +2,7 @@ FrostWire CLI 0.1.5 lets you preserve rare files, limit seeding and choose what 
 
 Once the file is on my disk, who decides what my computer does next? Two experiments with FrostWire CLI brought that question home.
 
-Ernesto, in [your TorrentFreak review](https://torrentfreak.com/frostwire-launches-bittorrent-client-for-ai-agents/) you used 0.1.2 to search for Big Buck Bunny. You also caught a finished download still seeding ten minutes later. Even stopping and starting the engine brought it back. You asked for a ratio, a time limit and a way to stop at completion. All three were still missing in 0.1.3.
+In his [TorrentFreak news article](https://torrentfreak.com/frostwire-launches-bittorrent-client-for-ai-agents/), Ernesto described using 0.1.2 to search for Big Buck Bunny. He also found that a completed download was still seeding ten minutes later and resumed seeding after an engine restart. As part of his reporting, Ernesto asked whether we planned to add a seed ratio limit, a time limit and a way to stop seeding at completion. None of those options was available in 0.1.3.
 
 Korben, [your Debian experiment](https://korben.info/en/frostwire-ai-controls-bittorrent-client.html) showed how easy it is to leave that decision to an agent. Your agent found the official torrent, downloaded the 758 MiB installer and checked the signature and hash. Then it had to warn you that your machine was still uploading. On the second try, you added a sentence asking it to stop sharing and keep the file.
 
