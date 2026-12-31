@@ -15,7 +15,7 @@ fn every_key_can_be_read_set_and_reset() {
         let before = s.get(k.name).unwrap();
         let value = match k.kind {
             "path" => "/tmp/fw-x".to_string(),
-            "bytes_per_second" => "1K".to_string(),
+            "bytes_per_second" | "bytes" => "1K".to_string(),
             "ratio" => "1.5".to_string(),
             "duration" => "7d".to_string(),
             "port" => "1234".to_string(),
@@ -46,6 +46,9 @@ fn bad_values_and_unknown_keys_are_refused() {
         ("i2p.port", "x"),
         ("dht", "maybe"),
         ("upload_limit", "fast"),
+        ("upload_budget_daily", "1M/s"),
+        ("upload_budget_monthly", "-1"),
+        ("seed_bytes_limit", "0.00001K"),
         ("search.engines", "nope"),
         ("search.engines", ","),
         ("search.web", "maybe"),
@@ -76,11 +79,21 @@ fn settings_persist_and_partial_files_get_defaults() {
     let home = Home::at(dir.path().join("home"));
     let mut s = Settings::default();
     s.set("download_limit", "3M").unwrap();
+    s.set("upload_budget_daily", "2.5G").unwrap();
+    s.set("upload_budget_monthly", "40GiB").unwrap();
+    s.set("seed_bytes_limit", "1T").unwrap();
     s.save(&home).unwrap();
+    let saved = Settings::load(&home).unwrap();
+    assert_eq!(saved.upload_budget_daily, 5 << 29);
+    assert_eq!(saved.upload_budget_monthly, 40 << 30);
+    assert_eq!(saved.seed_bytes_limit, 1 << 40);
     assert_eq!(Settings::load(&home).unwrap().download_limit, 3 << 20);
     std::fs::write(home.settings_file(), br#"{"dht": false}"#).unwrap();
     let partial = Settings::load(&home).unwrap();
     assert!(!partial.dht);
+    assert_eq!(partial.upload_budget_daily, 0);
+    assert_eq!(partial.upload_budget_monthly, 0);
+    assert_eq!(partial.seed_bytes_limit, 0);
     assert_eq!(partial.i2p.port, 7656);
     std::fs::write(home.settings_file(), b"{broken").unwrap();
     let e = Settings::load(&home).unwrap_err();

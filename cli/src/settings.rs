@@ -213,6 +213,12 @@ pub struct Settings {
     pub download_limit: u64,
     /// Upload limit in bytes per second, 0 for unlimited.
     pub upload_limit: u64,
+    /// Total upload allowance per UTC day in bytes. Zero means unlimited.
+    pub upload_budget_daily: u64,
+    /// Total upload allowance per UTC calendar month in bytes. Zero means unlimited.
+    pub upload_budget_monthly: u64,
+    /// Upload threshold for each completed download in bytes. Zero means unlimited.
+    pub seed_bytes_limit: u64,
     /// The BitTorrent listen port; 0 lets the system pick one each time the engine starts.
     pub listen_port: u16,
     /// Advanced: libtorrent `listen_interfaces` (`127.0.0.1:0`, `0.0.0.0:6881,[::]:6881`);
@@ -254,6 +260,9 @@ impl Default for Settings {
             save_dir: default_save_dir(),
             download_limit: 0,
             upload_limit: 0,
+            upload_budget_daily: 0,
+            upload_budget_monthly: 0,
+            seed_bytes_limit: 0,
             seed_ratio_limit: crate::seeding::Ratio::UNLIMITED,
             seed_time_limit: 0,
             seeding: true,
@@ -284,14 +293,14 @@ impl Default for Settings {
 pub struct Key {
     /// The stable name (`i2p.port`).
     pub name: &'static str,
-    /// `ratio`, `duration`, `path`, `bytes_per_second`, `port`, `string`, `count`, `bool`, `engines` or `network`.
+    /// `ratio`, `duration`, `path`, `bytes`, `bytes_per_second`, `port`, `string`, `count`, `bool`, `engines` or `network`.
     pub kind: &'static str,
     /// One line for `fw settings list`.
     pub description: &'static str,
 }
 
 /// Every settings key, in display order.
-pub const KEYS: [Key; 28] = [
+pub const KEYS: [Key; 31] = [
     Key {
         name: "save_dir",
         kind: "path",
@@ -306,6 +315,21 @@ pub const KEYS: [Key; 28] = [
         name: "upload_limit",
         kind: "bytes_per_second",
         description: "upload limit (500K, 2M, unlimited)",
+    },
+    Key {
+        name: "upload_budget_daily",
+        kind: "bytes",
+        description: "total upload allowance per UTC day (10G, unlimited)",
+    },
+    Key {
+        name: "upload_budget_monthly",
+        kind: "bytes",
+        description: "total upload allowance per UTC calendar month (200G, unlimited)",
+    },
+    Key {
+        name: "seed_bytes_limit",
+        kind: "bytes",
+        description: "stop seeding a download at this much total upload (5G, unlimited)",
     },
     Key {
         name: "seed_ratio_limit",
@@ -439,6 +463,25 @@ fn unknown_key(key: &str) -> FwError {
         .with_hint("list the settings with `fw settings list`")
 }
 
+/// Parses a byte allowance. Rates and fractions rounding to zero cannot set a budget.
+///
+/// # Errors
+/// Returns an invalid input error for a rate, malformed size or sub-byte allowance.
+///
+/// ```
+/// assert_eq!(frostwire::settings::parse_budget("2G").unwrap(), 2 << 30);
+/// assert!(frostwire::settings::parse_budget("2G/s").is_err());
+/// ```
+pub fn parse_budget(value: &str) -> Result<u64> {
+    let bytes = parse_size(value)?;
+    if value.contains('/') || (bytes == 0 && value.bytes().any(|b| matches!(b, b'1'..=b'9'))) {
+        return Err(FwError::invalid(
+            "use a byte count such as 500M, 2G or unlimited",
+        ));
+    }
+    Ok(bytes)
+}
+
 /// Reads `i2p.share`: a rate such as `64k` or `1m`, or 0 for none. "unlimited" means nothing
 /// here, as a share is always a limit.
 fn parse_share(value: &str) -> Result<u64> {
@@ -525,6 +568,9 @@ impl Settings {
             "save_dir" => json!(self.save_dir),
             "download_limit" => json!(self.download_limit),
             "upload_limit" => json!(self.upload_limit),
+            "upload_budget_daily" => json!(self.upload_budget_daily),
+            "upload_budget_monthly" => json!(self.upload_budget_monthly),
+            "seed_bytes_limit" => json!(self.seed_bytes_limit),
             "seed_ratio_limit" => json!(self.seed_ratio_limit),
             "seed_time_limit" => json!(self.seed_time_limit),
             "seeding" => json!(self.seeding),
@@ -578,6 +624,9 @@ impl Settings {
             }
             "download_limit" => self.download_limit = parse_size(value)?,
             "upload_limit" => self.upload_limit = parse_size(value)?,
+            "upload_budget_daily" => self.upload_budget_daily = parse_budget(value)?,
+            "upload_budget_monthly" => self.upload_budget_monthly = parse_budget(value)?,
+            "seed_bytes_limit" => self.seed_bytes_limit = parse_budget(value)?,
             "seed_ratio_limit" => self.seed_ratio_limit = parse_ratio(value)?,
             "seed_time_limit" => self.seed_time_limit = parse_duration(value)?,
             "seeding" => self.seeding = parse_bool(value)?,
