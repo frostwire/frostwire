@@ -1,12 +1,23 @@
 FrostWire CLI 0.1.5 lets you preserve rare files, limit seeding and choose what to share
 
-Ernesto restarted FrostWire. Korben tried a second AI agent. Both experiments asked the same question. Once the file is on my disk, who decides what my computer does next?
+Once the file is on my disk, who decides what my computer does next? Two experiments with FrostWire CLI brought that question home.
 
-Ernesto, in [your TorrentFreak review](https://torrentfreak.com/frostwire-launches-bittorrent-client-for-ai-agents/) you caught a finished download still seeding ten minutes later. Even stopping and starting the engine brought it back. You asked for a ratio, a time limit and a way to stop at completion. We shipped all three in 0.1.4.
+Ernesto, in [your TorrentFreak review](https://torrentfreak.com/frostwire-launches-bittorrent-client-for-ai-agents/) you used 0.1.2 to search for Big Buck Bunny. You also caught a finished download still seeding ten minutes later. Even stopping and starting the engine brought it back. You asked for a ratio, a time limit and a way to stop at completion. All three were still missing in 0.1.3.
 
-Korben, [your Debian experiment](https://korben.info/en/frostwire-ai-controls-bittorrent-client.html) showed us what those switches still left up to chance. Your agent found the official torrent, downloaded the 758 MiB installer and checked the signature and hash. Then it had to warn you that your machine was still uploading. On the second try, you added a sentence asking it to stop sharing and keep the file.
+Korben, [your Debian experiment](https://korben.info/en/frostwire-ai-controls-bittorrent-client.html) showed how easy it is to leave that decision to an agent. Your agent found the official torrent, downloaded the 758 MiB installer and checked the signature and hash. Then it had to warn you that your machine was still uploading. On the second try, you added a sentence asking it to stop sharing and keep the file.
 
-That sentence belongs in FrostWire. Thank you both for testing what happens after a successful download.
+Thank you both. On December 30, we shipped ratio limits, time limits and `--no-seed` in 0.1.4. On December 31, we released 0.1.5 so you can make that choice once, decide separately what to list on IceBridge and volunteer a copy when a swarm needs help.
+
+## What changed in 0.1.4
+
+If you tried 0.1.3 or earlier, a few other changes matter when you hand the terminal to an agent.
+
+- Safer files and output. We shipped 38 libtorrent security fixes. `fw library open` now refuses programs and scripts. FrostWire filters control characters from untrusted names so a torrent can't print a fake line of terminal output. It also cleans up transfer names and video details in JSON.
+- VPN protection. With VPN-Drop protection enabled, `fw download` checks the VPN before fetching a torrent URL. IceBridge waits for the VPN and stops its public node if the connection drops. A stalled route check now times out.
+- Peer discovery. IceBridge searches can travel up to seven hops. Public I2P-only transfers without an I2P tracker gained a fallback tracker. Transfers can recover after the I2P router restarts.
+- Unattended jobs. If the disk fills up, `fw` identifies the file it couldn't save. `fw watch --until-complete` exits on transfer errors. Linux and macOS save transfers on normal system shutdown, and a slow engine no longer causes `fw start` to launch a second one.
+
+We also fixed misleading pause and removal reports, made `fw get` check the source and file version before resuming, and fixed video downloads that shared a filename. The [full 0.1.4 notes](https://github.com/frostwire/frostwire/releases/tag/fw-v0.1.4) cover the remaining changes, including the first daily update notices.
 
 ## Two questions before the first download
 
@@ -14,7 +25,7 @@ Run `fw` or `fw start` in a fresh terminal installation. First, choose whether t
 
 Accepting the terminal defaults keeps the files, stops at completion and leaves automatic listings off. A fresh unattended setup skips the questions and uses the bounded 1.0 or 24-hour option with listings off. If your automation should stop at completion, say so in the command itself.
 
-Here's the download step of Korben's test. Get the current torrent from [Debian's own BitTorrent page](https://www.debian.org/CD/torrent-cd/), save it as `debian.torrent` and run these commands.
+Here's how to repeat Korben's download with 0.1.5. Get the current torrent from [Debian's own BitTorrent page](https://www.debian.org/CD/torrent-cd/), save it as `debian.torrent` and run these commands.
 
 ```sh
 fw start
@@ -39,7 +50,7 @@ Use `--publish` or `--no-publish` on a download for an individual exception. Man
 
 An active IceBridge node announces your IP address and UDP port, forwards searches and lets peers see queries. Run `fw icebridge stop` to leave the network and clear the shared list. That setting persists. A public BitTorrent transfer can still announce its hash to trackers and the DHT.
 
-## Give back one copy, or one evening
+## Set a ratio or give it an evening
 
 For a well-seeded installer you might want to return as much as you took, provided your laptop doesn't have to stay up all night.
 
@@ -61,19 +72,27 @@ fw budget
 
 These limits count BitTorrent payload and reset on UTC calendar boundaries. Reaching either pauses the entire BitTorrent session, including downloads. Traffic between samples can take you over the threshold. For a single transfer, `--seed-bytes 5G` limits seeding after completion. Removing a transfer doesn't erase its contribution.
 
-## What if yours is the last copy?
+## Who seeds it next month?
 
-In our launch film, an agent went looking for an open-weight model after the original download disappeared. That was a simulation. Here is the part you can actually run today.
+An artist releases ten years of work as a ZIP. Hundreds of people download it on launch day. A month later the artist's site goes dark. Someone finds the magnet in an old forum post, opens it and gets stuck at 99%.
 
-Suppose your lab has permission to redistribute a model. You want to help while fewer than five other seeds are available, for up to 30 days and with a 100 GiB upload allowance. You have a new single-file torrent and the publisher's trusted SHA-256 in `MODEL_SHA256`.
+You reached a ratio of 1.0 on day one. Those bytes might have gone to fifty different people. How many still have the whole archive online?
+
+With `fw preserve`, you can volunteer your copy for the quiet weeks after launch. Say the artist welcomes redistribution. You can spare 100 GiB of uploads over the next 30 days and want to help whenever fewer than five other seeds are online.
+
+Start a new transfer with the artist's single-file torrent. Set the shell variable `SHA256` to the trusted digest the artist published for the ZIP.
 
 ```sh
-fw preserve ./model.torrent --min-seeds 5 --duration 30d --max-upload 100G --sha256 "$MODEL_SHA256" --publish
+fw preserve art.torrent --min-seeds 5 --max-upload 100G --duration 30d --sha256 "$SHA256"
 ```
 
-FrostWire checks the file before enabling post-download seeding and listing. A mismatch leaves the transfer stopped. Leave out `--publish` to keep it out of automatic listings. The 30 days start after download and verification and include downtime. The upload allowance includes pieces sent during the download and is checked periodically.
+Five other seeds are online. When the tracker reports that count, FrostWire pauses your seed and keeps checking. Two go offline. At the next check, FrostWire sees only three and resumes seeding. Leave the engine running and the file in place. You don't have to notice the shortage yourself.
 
-If a tracker reports enough other seeds, FrostWire pauses and checks again periodically. It can resume when the count drops. Tracker estimates can be stale. When no estimate is available, preservation continues within your limits. Nobody can promise five independent copies will still be online tomorrow.
+Your commitment ends when either limit is reached. The 30 days start after download and verification, including pauses and downtime from then on. The allowance counts payload uploaded during the download too. Traffic between checks can take you over the threshold. Tracker counts can be stale. Without an estimate, FrostWire keeps helping within your limits.
+
+A failed SHA-256 check leaves the transfer stopped. This example keeps automatic listings off. Add `--publish` if you also want people to find the eligible public torrent on IceBridge.
+
+The same idea works for an open-weight model you have permission to share. If you maintain one, publish a torrent and a signed checksum alongside the weights. Ask a few labs to keep a copy through the next month. If the download page disappears, that magnet may still work.
 
 For an ordinary download, `--keep-if-seeds-below 3` lets a scarce torrent keep going past its ratio target. Pair it with a time or byte limit. An agent can watch without changing the policy.
 
@@ -87,7 +106,7 @@ The agent can report why sharing stopped, or use `--until-ratio 1` to observe a 
 
 Korben, you searched for a current installer and got Debian 7.4 at the top. The first result can be years out of date, even if plenty of people still seed it. We haven't solved that ranking problem in 0.1.5. For operating systems, models and software, start at the publisher, verify the signature on the checksum list and compare the file with the authenticated digest. The optional SHA-256 check in `fw preserve` only compares bytes.
 
-Ernesto, the same distinction matters for rights. A matching hash doesn't establish permission to redistribute. That goes for open-weight models, too. We revised `fw skill` to tell agents to check the publisher and license, ask the person when rights are unclear and get explicit authorization before sharing publicly. The decision remains yours.
+Ernesto, the same distinction matters for rights. A matching hash doesn't establish permission to redistribute. That goes for open-weight models, too. In 0.1.4 we revised `fw skill` to tell agents to check the publisher and license, ask the person when rights are unclear and get explicit authorization before sharing publicly. The decision remains yours.
 
 If you want to skip the default web engines or turn off anonymous diagnostics, these controls are independent.
 
