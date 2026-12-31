@@ -4,9 +4,9 @@
 
 //! `fw search`: torrent and video search engines, ported from FrostWire's `com.frostwire.search`.
 //!
-//! Each engine is a URL for a query and a parser of the answer; parsers are pure and treat the
+//! Each engine is a URL for a query and a parser of the answer; parsers treat the
 //! body as untrusted (fuzzed by `fuzz/fuzz_targets/search_json.rs`). Engines run in parallel;
-//! results are merged, duplicates (same info hash) dropped, and sorted by seeds.
+//! unique torrents are [ranked](rank) by query words, seeds and date. Videos keep engine order.
 //!
 //! Ported so far: **`ApiBay`** (The Pirate Bay's JSON API), **`TorrentsCSV`**, **Knaben** (a
 //! JSON API over many trackers, queried with a POST), **Nyaa** (its RSS feed), the
@@ -67,8 +67,8 @@ pub struct SearchResult {
     pub name: String,
     /// Size in bytes (0 when unknown).
     pub size_bytes: u64,
-    /// Seeds the engine reports (0 when it reports none: the Internet Archive's torrents are
-    /// web-seeded by archive.org).
+    /// Seed count reported by the engine. Zero can also mean the count is unknown or
+    /// expired. The Internet Archive's torrents are web-seeded by archive.org.
     pub seeds: u64,
     /// The info hash, lower-case hex (torrents only; absent for videos).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -346,7 +346,7 @@ impl Engine {
     pub fn parse(self, body: &str) -> Vec<SearchResult> {
         match self {
             Engine::Nyaa => return parse_nyaa(body),
-            Engine::TorrentDownload => return parse_torrentdownload(body),
+            Engine::TorrentDownload => return parse_torrentdownload(body, crate::logs::now_secs()),
             Engine::LinuxTracker => return parse_linuxtracker(body),
             Engine::YouTube => return parse_youtube(body),
             _ => {}
@@ -918,7 +918,13 @@ fn description_hash(description: &str) -> Option<String> {
         .filter(|h| h.bytes().any(|b| b != b'0'))
 }
 
-fn parse_torrentdownload(body: &str) -> Vec<SearchResult> {
+// TorrentDownload can keep the seed count from its last visit for years.
+const TORRENTDOWNLOAD_MAX_SEED_AGE: u64 = 90 * 24 * 60 * 60;
+
+/// Parses a `TorrentDownload` feed at `now` (Unix seconds). Counts without a publication
+/// date or older than 90 days are unknown.
+#[must_use]
+pub fn parse_torrentdownload(body: &str, now: u64) -> Vec<SearchResult> {
     body.split("<item>")
         .skip(1)
         .take(TORRENTDOWNLOAD_MAX)
@@ -928,6 +934,14 @@ fn parse_torrentdownload(body: &str) -> Vec<SearchResult> {
             let name = xml_tag(item, "title").filter(|n| !n.trim().is_empty())?;
             let description = xml_tag(item, "description")?;
             let hash = description_hash(&description)?;
+            let created_at = xml_tag(item, "pubDate").and_then(|d| parse_rfc2822(&d));
+            let seeds = if created_at
+                .is_some_and(|date| now.saturating_sub(date) <= TORRENTDOWNLOAD_MAX_SEED_AGE)
+            {
+                after_label(&description, "Seeds:").map_or(0, count_prefix)
+            } else {
+                0
+            };
             let name = truncate(name.trim());
             let details_url = xml_tag(item, "link")
                 .map(|l| l.trim().to_string())
@@ -939,9 +953,9 @@ fn parse_torrentdownload(body: &str) -> Vec<SearchResult> {
                 size_bytes: after_label(&description, "Size:")
                     .and_then(size_prefix)
                     .unwrap_or(0),
-                seeds: after_label(&description, "Seeds:").map_or(0, count_prefix),
+                seeds,
                 details_url: Some(details_url),
-                created_at: xml_tag(item, "pubDate").and_then(|d| parse_rfc2822(&d)),
+                created_at,
                 info_hash: hash,
                 name,
                 ..SearchResult::default()
@@ -1308,8 +1322,7 @@ fn parse_knaben(root: &Value) -> Vec<SearchResult> {
         .collect()
 }
 
-/// Merges results: one per info hash (the one with the most seeds) or video URL, most seeds
-/// first; at most `limit` torrents, then at most `limit` videos.
+/// Calls [`rank`] without query words, ordering torrents by seeds and then newest date.
 ///
 /// ```
 /// use frostwire::search::{merge, SearchResult};
@@ -1322,21 +1335,57 @@ fn parse_knaben(root: &Value) -> Vec<SearchResult> {
 /// assert_eq!(merged[0].seeds, 9);
 /// ```
 #[must_use]
-pub fn merge(mut results: Vec<SearchResult>, limit: usize) -> Vec<SearchResult> {
-    // Stable: ties keep the order engines gave (relevance), engines in `Engine::ALL` order.
-    results.sort_by_key(|r| std::cmp::Reverse(r.seeds));
-    let mut seen = std::collections::HashSet::new();
-    results.retain(|r| {
-        seen.insert(if r.info_hash.is_empty() {
-            r.url.clone().unwrap_or_default()
-        } else {
-            r.info_hash.clone()
-        })
-    });
-    // Videos have no seeds to rank them against torrents: each kind gets its own `limit`.
+pub fn merge(results: Vec<SearchResult>, limit: usize) -> Vec<SearchResult> {
+    rank("", results, limit)
+}
+
+/// Keeps the most seeded copy of each hash. Names containing every alphanumeric query
+/// word (case-insensitive substrings) come first, then higher seed counts, then newer
+/// dates (unknown last). Ties and unique videos keep engine order.
+/// Returns up to `limit` torrents followed by up to `limit` videos.
+///
+/// ```
+/// use frostwire::search::{rank, SearchResult};
+///
+/// let torrent = |name: &str, seeds, hash: &str| SearchResult {
+///     name: name.into(),
+///     seeds,
+///     info_hash: hash.into(),
+///     ..SearchResult::default()
+/// };
+/// let found = vec![
+///     torrent("Debian handbook", 7, "aa"),
+///     torrent("debian-13-netinst.iso", 2, "bb"),
+/// ];
+/// assert_eq!(rank("debian netinst", found, 20)[0].info_hash, "bb");
+/// ```
+#[must_use]
+pub fn rank(query: &str, results: Vec<SearchResult>, limit: usize) -> Vec<SearchResult> {
+    use std::cmp::Reverse;
+    use std::collections::HashSet;
+
     let (mut torrents, mut videos): (Vec<_>, Vec<_>) = results
         .into_iter()
         .partition(|r| r.kind == ResultKind::Torrent);
+    // Engines can give the same hash different names. Pick its copy before matching.
+    torrents.sort_by_key(|r| Reverse(r.seeds));
+    let mut hashes = HashSet::new();
+    torrents.retain(|r| hashes.insert(r.info_hash.clone()));
+    let mut urls = HashSet::new();
+    videos.retain(|r| urls.insert(r.url.clone()));
+
+    let words: Vec<_> = query
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    torrents.sort_by_cached_key(|r| {
+        let matches = words.is_empty() || {
+            let name = r.name.to_lowercase();
+            words.iter().all(|word| name.contains(word))
+        };
+        Reverse((matches, r.seeds, r.created_at))
+    });
     torrents.truncate(limit);
     videos.truncate(limit);
     torrents.extend(videos);
@@ -1492,7 +1541,7 @@ pub fn search(
     }
     Ok(SearchReport {
         query: query.trim().to_string(),
-        results: merge(all, limit),
+        results: rank(query, all, limit),
         engines: reports,
     })
 }

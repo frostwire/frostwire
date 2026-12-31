@@ -7,7 +7,7 @@
 mod common;
 
 use common::{HttpServer, Page, TestHome, fixture};
-use frostwire::search::{Engine, ResultKind, SearchResult, merge};
+use frostwire::search::{Engine, ResultKind, SearchResult, merge, parse_torrentdownload, rank};
 
 fn read(name: &str) -> String {
     std::fs::read_to_string(fixture(name)).unwrap()
@@ -243,11 +243,16 @@ fn videos_and_torrents_each_get_the_limit() {
         seeds,
         ..SearchResult::example()
     };
-    let m = merge(
+    let m = rank(
+        "Debian",
         vec![
             video("1"),
             torrent("a", 1),
-            video("2"),
+            SearchResult {
+                name: "Debian".into(),
+                created_at: Some(2),
+                ..video("2")
+            },
             video("1"),
             torrent("b", 9),
             torrent("c", 5),
@@ -400,7 +405,12 @@ fn fw_search_merges_both_engines_from_a_mirror() {
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let results = v["data"]["results"].as_array().unwrap();
     assert_eq!(v["data"]["query"], "sintel movie");
-    assert_eq!(results[0]["seeds"], 4341, "most seeds first: {v}");
+    assert!(
+        results
+            .iter()
+            .filter(|r| r["engine"] == "torrentdownload")
+            .all(|r| r["seeds"] == 0)
+    );
     let hashes: Vec<&str> = results
         .iter()
         .filter(|r| r["kind"] == "torrent")
@@ -776,12 +786,12 @@ fn torrentdownload_search_url_asks_for_the_feed() {
 
 #[test]
 fn torrentdownload_recorded_feed_is_read() {
-    let r = Engine::TorrentDownload.parse(&read("torrentdownload.xml"));
+    let r = parse_torrentdownload(&read("torrentdownload.xml"), DEC_31_2026);
     assert_eq!(r.len(), 3, "{r:#?}");
     assert_eq!(r[0].engine, "torrentdownload");
     assert_eq!(r[0].name, "Ubuntu 10 04 LTS x64");
     assert_eq!(r[0].size_bytes, 731_455_160); // 697.57 MB
-    assert_eq!(r[0].seeds, 4341);
+    assert_eq!(r[0].seeds, 0);
     assert_eq!(r[0].created_at, Some(1_301_597_489));
     assert_eq!(r[0].info_hash, "a1425e0d6630336cdd9fb320f3fff1030098975a");
     assert_eq!(
@@ -831,7 +841,7 @@ fn torrentdownload_decodes_titles_and_distrusts_links_dates_and_numbers() {
         "Thu, 31 Mar 2011 20:51:29 +0200",
         &format!("Size: 1 GB Seeds: 1,234 , Peers: 0 Hash: {HASH_A}"),
     );
-    let r = Engine::TorrentDownload.parse(&body);
+    let r = parse_torrentdownload(&body, 1_301_597_489);
     assert_eq!(r[0].name, "Tom & Jerry");
     assert_eq!(r[0].created_at, Some(1_301_597_489), "a weekday may lead");
     assert_eq!(r[0].seeds, 1234);
@@ -1040,4 +1050,124 @@ fn the_new_engines_are_found_by_name_and_listed() {
         Some(Engine::LinuxTracker)
     );
     assert_eq!(Engine::ALL.len(), 11);
+}
+
+const DEC_31_2026: u64 = 1_798_675_200;
+
+/// A stale count cannot hide the live counts for the same Ubuntu release.
+#[test]
+fn ubuntu_counts_follow_the_best_current_source() {
+    // The recorded feed reports 1,905 seeds for Ubuntu 16.04.1.
+    let old = parse_torrentdownload(&read("torrentdownload.xml"), DEC_31_2026).remove(2);
+    assert!(old.name.contains("16-04-1"));
+    let feed = td_item(
+        "Ubuntu 26.04.1",
+        "",
+        "01 Dec 2026 00:00:00 +0000",
+        &format!("Seeds: 177 Hash: {HASH_A}"),
+    );
+    let recent = parse_torrentdownload(&feed, DEC_31_2026).remove(0);
+    let copy = |row: &SearchResult, engine: &str, seeds| SearchResult {
+        engine: engine.into(),
+        seeds,
+        ..row.clone()
+    };
+    let rows = vec![
+        copy(&old, "apibay", 5),
+        copy(&old, "knaben", 6),
+        copy(&recent, "apibay", 172),
+        old,
+        recent,
+    ];
+    let ranked = rank("ubuntu", rows, 10);
+    assert_eq!(
+        ranked
+            .iter()
+            .map(|r| (r.engine.as_str(), r.seeds))
+            .collect::<Vec<_>>(),
+        [("torrentdownload", 177), ("knaben", 6)]
+    );
+}
+
+/// Known dates break seed ties, even without query words.
+#[test]
+fn newest_first_on_equal_seeds() {
+    let rows = [None, Some(1), Some(2)]
+        .into_iter()
+        .enumerate()
+        .map(|(i, created_at)| SearchResult {
+            info_hash: i.to_string(),
+            created_at,
+            ..SearchResult::example()
+        })
+        .collect();
+    assert_eq!(
+        merge(rows, 3)
+            .iter()
+            .map(|r| r.created_at)
+            .collect::<Vec<_>>(),
+        [Some(2), Some(1), None]
+    );
+}
+
+/// The command applies all query words before the result limit.
+#[test]
+fn search_limits_after_matching_the_query() {
+    let server = HttpServer::start();
+    let body = format!(
+        r#"[
+        {{"name":"Linux","info_hash":"{HASH_A}","seeders":"172"}},
+        {{"name":"LinuxMint-22","info_hash":"a1425e0d6630336cdd9fb320f3fff1030098975a","seeders":"6"}}
+    ]"#
+    );
+    server.add(
+        "/q.php?q=linux%20mint&cat=0",
+        Page::new("application/json", body),
+    );
+    let home = TestHome::bare();
+    let out = home
+        .fw(&[
+            "--json", "search", "-e", "apibay", "-n", "1", "linux", "mint",
+        ])
+        .env("FW_SEARCH_APIBAY_URL", server.url(""))
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(out.status.success(), "{v}");
+    assert_eq!(v["data"]["results"][0]["name"], "LinuxMint-22", "{v}");
+}
+
+/// The feed count expires just after 90 days and requires a publication date.
+#[test]
+fn torrentdownload_seed_expiry() {
+    for (date, expected) in [
+        ("02 Oct 2026 00:00:00 +0000", 177),
+        ("01 Oct 2026 23:59:59 +0000", 0),
+        ("", 0),
+    ] {
+        let body = td_item("Ubuntu", "", date, &format!("Seeds: 177 Hash: {HASH_A}"));
+        assert_eq!(parse_torrentdownload(&body, DEC_31_2026)[0].seeds, expected);
+    }
+}
+
+/// Copy selection precedes word matching, and partial matches stay in the list.
+#[test]
+fn all_words_come_first_even_with_fewer_seeds() {
+    let row = |hash: &str, name: &str, seeds| SearchResult {
+        info_hash: hash.into(),
+        name: name.into(),
+        seeds,
+        ..SearchResult::default()
+    };
+    let rows = vec![
+        row("a", "Linux", 172),
+        row("a", "Linux Mint Édition", 5),
+        row("b", "linuxmint-22 édition", 6),
+        row("c", "Linux Mint Dition", 177),
+    ];
+    let ranked = rank("LINUX-Mint ÉDITION", rows, 3);
+    assert_eq!(
+        ranked.iter().map(|r| r.seeds).collect::<Vec<_>>(),
+        [6, 177, 172]
+    );
 }

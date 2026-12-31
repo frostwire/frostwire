@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 use criterion::{Criterion, criterion_group, criterion_main};
 use frostwire::input::classify;
 use frostwire::magnet::Magnet;
-use frostwire::search::Engine;
+use frostwire::search::{Engine, rank};
 use frostwire::vpn::{default_route_interfaces, windows_vpn_active};
 use std::hint::black_box;
 
@@ -48,6 +48,18 @@ fn benches(c: &mut Criterion) {
     let body = apibay_body(100);
     c.bench_function("apibay_parse_100", |b| {
         b.iter(|| Engine::ApiBay.parse(black_box(&body)));
+    });
+    let mut rows = Engine::ApiBay.parse(&body);
+    for (i, row) in rows.iter_mut().enumerate() {
+        row.info_hash = format!("{i:040x}");
+        row.seeds = i as u64 % 17;
+    }
+    c.bench_function("rank_100", |b| {
+        b.iter_batched(
+            || rows.clone(),
+            |results| rank("linux 24", results, 20),
+            criterion::BatchSize::SmallInput,
+        );
     });
     let table = routes(200);
     c.bench_function("default_route_interfaces_200", |b| {

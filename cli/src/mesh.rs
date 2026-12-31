@@ -885,6 +885,6 @@ impl Node {
                 }
             }
         }
-        Ok(crate::search::merge(results, limit))
+        Ok(crate::search::rank(query, results, limit))
     }
 }

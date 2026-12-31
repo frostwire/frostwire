@@ -83,7 +83,7 @@
           "minimum": 0
         },
         "seeds": {
-          "description": "Seeds the engine reports (0 when it reports none: the Internet Archive's torrents are\nweb-seeded by archive.org).",
+          "description": "Seed count reported by the engine. Zero can also mean the count is unknown or\nexpired. The Internet Archive's torrents are web-seeded by archive.org.",
           "type": "integer",
           "format": "uint64",
           "minimum": 0

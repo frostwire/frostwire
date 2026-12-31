@@ -1,4 +1,5 @@
-UNRELEASED
+UNRELEASED 0.1.6
+ - fix: fw search puts torrents matching every query word first and ignores stale or undated seed counts from TorrentDownload.
 
 0.1.5 2026-12-31
  - feature: preserve scarce torrents with fw preserve. Choose a minimum number of other seeds, a deadline and an upload allowance. Check a single file against a publisher's SHA-256 before seeding. Listing it on IceBridge requires --publish.

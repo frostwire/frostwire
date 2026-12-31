@@ -109,6 +109,16 @@ $ fw settings set search.web off      # no web search engines (IceBridge search 
 $ fw stop
 ```
 
+## Search order
+
+`fw search` puts torrents whose names contain every query word first. For example,
+`linux mint` matches `LinuxMint-22`. Within each group, more seeds come first.
+Newer torrents win ties, with unknown dates last. Videos keep their engine's order.
+
+For each info hash, fw keeps the copy with the most seeds. TorrentDownload can
+report an old count, so fw treats it as unknown when the publication date is
+missing or more than 90 days old.
+
 ## VPN-Drop protection
 
 `fw settings set vpn_required on` holds BitTorrent back while no VPN is connected, and pauses it

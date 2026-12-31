@@ -2174,7 +2174,7 @@ fn with_mesh(
         error,
     });
     r.results.extend(rows);
-    r.results = crate::search::merge(r.results, limit);
+    r.results = crate::search::rank(&r.query, r.results, limit);
     Ok(r)
 }
 
