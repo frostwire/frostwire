@@ -1,3 +1,5 @@
+UNRELEASED
+
 0.1.5 2026-12-31
  - feature: preserve scarce torrents with fw preserve. Choose a minimum number of other seeds, a deadline and an upload allowance. Check a single file against a publisher's SHA-256 before seeding. Listing it on IceBridge requires --publish.
  - feature: seed responsibly. fw seeds, fw stats and fw budget show your contribution. Set --seed-bytes per transfer or daily and monthly upload budgets for the whole BitTorrent session. --keep-if-seeds-below can extend a ratio target when a tracker reports too few seeds.
