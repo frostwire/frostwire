@@ -55,16 +55,12 @@ public class TellurideSearchPerformer implements ISearchPerformer {
   /** How long perform() waits for Telluride's metadata before killing it and reporting an error. */
   static volatile long METADATA_TIMEOUT_SECONDS = 180;
 
-  private volatile boolean timedOut;
   private final String url;
   private final TellurideSearchPerformerListener performerListener;
   private final File tellurideLauncher;
   private final boolean playlistMode;
 
-  /**
-   * True before the first {@link #perform()} finishes (it is reset to false at the start) and after
-   * {@link #stop()} or the end of perform.
-   */
+  /** True once the search has been stopped or has finished. */
   protected volatile boolean stopped;
 
   private SearchListener listener;
@@ -120,12 +116,14 @@ public class TellurideSearchPerformer implements ISearchPerformer {
   }
 
   /**
-   * Launches the Telluride process for the URL and blocks until it has produced metadata or failed,
-   * then marks the performer stopped. The process itself runs on its own thread. A missing or
-   * non-executable launcher makes the launch throw {@code IllegalArgumentException}.
+   * Launches the Telluride process for the URL and blocks until it returns metadata, fails, times
+   * out or is stopped. The process itself runs on its own thread. A missing or non-executable
+   * launcher makes the launch throw {@code IllegalArgumentException}.
    */
   public void perform() {
-    stopped = false;
+    if (stopped) {
+      return;
+    }
     TellurideLauncher.Handle process =
         TellurideLauncher.launch(
             tellurideLauncher,
@@ -137,9 +135,12 @@ public class TellurideSearchPerformer implements ISearchPerformer {
             false,
             new TellurideProcessListener(this));
     try {
-      if (!performerLatch.await(METADATA_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+      boolean answered = performerLatch.await(METADATA_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+      if (stopped) {
+        process.destroy();
+      } else if (!answered) {
         // A Telluride that hangs on a network read would hold this search thread for ever.
-        timedOut = true;
+        stopped = true;
         process.destroy();
         LOG.warn("perform(): telluride gave no answer for " + url + ", gave up");
         if (performerListener != null) {
@@ -147,6 +148,7 @@ public class TellurideSearchPerformer implements ISearchPerformer {
         }
       }
     } catch (InterruptedException e) {
+      stopped = true;
       process.destroy();
       Thread.currentThread().interrupt();
     }
@@ -194,7 +196,20 @@ public class TellurideSearchPerformer implements ISearchPerformer {
       long token,
       String debugUrl,
       boolean tellurideDownloads) {
-    TellurideJSONResult result = gson.fromJson(jsonMeta, TellurideJSONResult.class);
+    return getValidResults(
+        gson.fromJson(jsonMeta, TellurideJSONResult.class),
+        performerListener,
+        token,
+        debugUrl,
+        tellurideDownloads);
+  }
+
+  private static List<TellurideSearchResult> getValidResults(
+      TellurideJSONResult result,
+      TellurideSearchPerformerListener performerListener,
+      long token,
+      String debugUrl,
+      boolean tellurideDownloads) {
     if (result == null) {
       LOG.info("getValidResults no metadata, no valid search results for " + debugUrl);
       return new ArrayList<>();
@@ -564,36 +579,32 @@ public class TellurideSearchPerformer implements ISearchPerformer {
   }
 
   private void onMeta(String json) {
-    if (timedOut) {
+    if (stopped) {
       return;
     }
-    List<TellurideSearchResult> results =
-        getValidResults(json, gson, performerListener, getToken(), url, true);
-    onResults(results);
-
-    if (performerListener != null) {
-      performerListener.onSearchResults(getToken(), results);
+    TellurideJSONResult result = gson.fromJson(json, TellurideJSONResult.class);
+    if (!stopped) {
+      reportResults(getValidResults(result, performerListener, token, url, true));
     }
-    performerLatch.countDown();
   }
 
   private void onPlaylistMeta(String json) {
-    if (timedOut) {
-      return;
+    if (!stopped) {
+      reportResults(getValidPlaylistResults(json, gson, performerListener, token, url));
     }
-    List<TellurideSearchResult> results =
-        getValidPlaylistResults(json, gson, performerListener, getToken(), url);
-    onResults(results);
+  }
 
-    if (performerListener != null) {
-      performerListener.onSearchResults(getToken(), results);
+  private void reportResults(List<TellurideSearchResult> results) {
+    onResults(results);
+    if (!stopped && performerListener != null) {
+      performerListener.onSearchResults(token, results);
     }
     performerLatch.countDown();
   }
 
   private void onError(String errorMessage) {
-    if (timedOut) {
-      return; // the killed process' last words: the search already reported the timeout
+    if (stopped) {
+      return;
     }
     if (performerListener != null) {
       performerListener.onError(getToken(), errorMessage);
@@ -606,9 +617,11 @@ public class TellurideSearchPerformer implements ISearchPerformer {
     return token;
   }
 
+  /** Wakes perform() to kill Telluride outside the search manager's task lock. */
   @Override
   public void stop() {
     stopped = true;
+    performerLatch.countDown();
     try {
       if (listener != null) {
         listener.onStopped(token);

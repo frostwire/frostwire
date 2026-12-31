@@ -26,14 +26,14 @@ interface TellurideRunner {
         }
 
         @Override
-        public void launch(
+        public TellurideLauncher.Handle launch(
             File executable,
             String url,
             File saveDir,
             boolean audioOnly,
             boolean metaOnly,
             TellurideListener listener) {
-          TellurideLauncher.launch(
+          return TellurideLauncher.launch(
               executable, url, saveDir, audioOnly, metaOnly, false, false, listener);
         }
       };
@@ -41,7 +41,8 @@ interface TellurideRunner {
   /** The Telluride executable, or null when there is none for this platform. */
   File executable();
 
-  void launch(
+  /** Starts Telluride and returns the handle that stops it and its children. */
+  TellurideLauncher.Handle launch(
       File executable,
       String url,
       File saveDir,

@@ -9,6 +9,7 @@ package com.frostwire.mcp.desktop.tools.cloud;
 
 import com.frostwire.mcp.MCPTool;
 import com.frostwire.search.telluride.TellurideAbstractListener;
+import com.frostwire.search.telluride.TellurideLauncher;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -25,9 +26,8 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class CloudSearchTool implements MCPTool {
 
-  private static final long TIMEOUT_SECONDS = 60;
-
   private final TellurideRunner telluride;
+  private final long timeoutSeconds;
 
   /**
    * Creates the tool using the installed Telluride downloader ({@code TellurideRunner.INSTALLED}).
@@ -38,7 +38,12 @@ public final class CloudSearchTool implements MCPTool {
 
   /** Test seam: runs {@code telluride} instead of the installed executable. */
   CloudSearchTool(TellurideRunner telluride) {
+    this(telluride, 60);
+  }
+
+  CloudSearchTool(TellurideRunner telluride, long timeoutSeconds) {
     this.telluride = telluride;
+    this.timeoutSeconds = timeoutSeconds;
   }
 
   @Override
@@ -102,13 +107,16 @@ public final class CloudSearchTool implements MCPTool {
             latch.countDown();
           }
         };
-    telluride.launch(executable, url, null, false, true, listener);
+    TellurideLauncher.Handle process =
+        telluride.launch(executable, url, null, false, true, listener);
     try {
-      boolean completed = latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+      boolean completed = latch.await(timeoutSeconds, TimeUnit.SECONDS);
       if (!completed) {
-        return errorResult("Cloud search timed out after " + TIMEOUT_SECONDS + " seconds");
+        process.destroy();
+        return errorResult("Cloud search timed out after " + timeoutSeconds + " seconds");
       }
     } catch (InterruptedException e) {
+      process.destroy();
       Thread.currentThread().interrupt();
       return errorResult("Cloud search interrupted");
     }

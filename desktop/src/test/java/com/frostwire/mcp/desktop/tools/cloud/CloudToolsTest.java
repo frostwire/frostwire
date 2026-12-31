@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.mcp.desktop.adapters.LibraryAdapter;
 import com.frostwire.mcp.desktop.adapters.TestLibrary;
+import com.frostwire.search.telluride.TellurideLauncher;
 import com.frostwire.search.telluride.TellurideListener;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -45,6 +46,29 @@ class CloudToolsTest {
   @BeforeEach
   void installAFakeTelluride() throws IOException {
     telluride = new FakeTelluride(Files.createFile(dir.resolve("telluride")).toFile());
+  }
+
+  @Test
+  void searchStopsTellurideOnTimeout() {
+    telluride.answer = listener -> {};
+    JsonObject result = new CloudSearchTool(telluride, 0).execute(url(PAGE));
+
+    assertTrue(result.get("error").getAsString().contains("timed out"));
+    assertTrue(telluride.process.isDestroyed());
+  }
+
+  @Test
+  void interruptedSearchStopsTellurideAndRestoresTheInterrupt() {
+    telluride.answer = listener -> Thread.currentThread().interrupt();
+    try {
+      JsonObject result = new CloudSearchTool(telluride).execute(url(PAGE));
+
+      assertTrue(Thread.currentThread().isInterrupted());
+      assertEquals("Cloud search interrupted", result.get("error").getAsString());
+      assertTrue(telluride.process.isDestroyed());
+    } finally {
+      Thread.interrupted();
+    }
   }
 
   @Test
@@ -270,6 +294,7 @@ class CloudToolsTest {
 
   /** Records how it was started and answers through the listener before returning. */
   private static final class FakeTelluride implements TellurideRunner {
+    final TellurideLauncher.Handle process = new TellurideLauncher.Handle();
     File executable;
     Consumer<TellurideListener> answer = listener -> listener.onFinished(0);
     String url;
@@ -287,7 +312,7 @@ class CloudToolsTest {
     }
 
     @Override
-    public void launch(
+    public TellurideLauncher.Handle launch(
         File executable,
         String url,
         File saveDir,
@@ -299,6 +324,7 @@ class CloudToolsTest {
       this.audioOnly = audioOnly;
       this.metaOnly = metaOnly;
       answer.accept(listener);
+      return process;
     }
   }
 }
