@@ -20,6 +20,7 @@ package com.frostwire.transfers;
 
 import com.frostwire.search.soundcloud.SoundcloudSearchResult;
 import com.frostwire.util.Logger;
+import com.frostwire.util.WholeFiles;
 import com.frostwire.util.http.HttpClient;
 import java.io.File;
 import java.io.IOException;
@@ -63,10 +64,12 @@ public class SoundcloudDownload extends HttpDownload {
       return;
     }
     if (SoundcloudTags.write(sr, file, tagged)) {
-      if (tagged.renameTo(file)) {
+      try {
+        WholeFiles.replace(tagged.toPath(), file.toPath());
         return;
+      } catch (IOException e) {
+        LOG.warn("Could not replace SoundCloud download with tagged copy: " + file, e);
       }
-      LOG.warn("Could not replace SoundCloud download with tagged copy: " + file);
     }
     if (!tagged.delete()) {
       LOG.warn("Could not delete tagged SoundCloud copy: " + tagged);
