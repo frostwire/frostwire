@@ -196,9 +196,11 @@ public final class ResourceManager {
    * constructor, when the Search tab is shown for the first time), and "lime", which NamedMediaType
    * answers as the icon of the any-type media type and so of every Library row whose extension has
    * no media type of its own (Icebase #dbb08378eb7a, #2d57485335b2, build 340: both read from the
-   * jar on the EDT on 2-4 CPU machines).
+   * jar on the EDT on 2-4 CPU machines). SearchResultMediator.createSchemaBox also requests both
+   * states of the Search tools toggle when the first search starts (Icebase #eaf6323a7e08).
    */
-  static final List<String> SEARCH_TAB_THEME_IMAGES = List.of("kill", "kill_on", "lime");
+  static final List<String> SEARCH_TAB_THEME_IMAGES =
+      List.of("kill", "kill_on", "lime", "search_tools_left", "search_tools_right");
 
   /**
    * The buttons of the search results' button row (SearchButtons). The first search built them on

@@ -365,16 +365,21 @@ class ResourceManagerAnimatedImagePreloadTest {
    */
   @Test
   void theSearchTabAndAnyTypeIconsArePreloadedOffTheEdt() throws Exception {
-    assertEquals(List.of("kill", "kill_on", "lime"), ResourceManager.SEARCH_TAB_THEME_IMAGES);
-    ResourceManager.SEARCH_TAB_THEME_IMAGES.forEach(ResourceManager::forgetThemeImage);
+    List<String> icons =
+        List.of("kill", "kill_on", "lime", "search_tools_left", "search_tools_right");
+    icons.forEach(ResourceManager::forgetThemeImage);
 
     Thread worker = new Thread(ResourceManager::preloadStartupThemeImages, "startup");
     worker.start();
     worker.join(30_000);
 
-    for (String name : ResourceManager.SEARCH_TAB_THEME_IMAGES) {
+    for (String name : icons) {
       assertTrue(ResourceManager.isThemeImageCached(name), name + " was not preloaded");
     }
+    assertEquals(icons, ResourceManager.SEARCH_TAB_THEME_IMAGES);
+    String mediator = sourceWithoutWhitespace("search/SearchResultMediator.java");
+    assertTrue(mediator.contains("getThemeImage(\"search_tools_left\")"));
+    assertTrue(mediator.contains("getThemeImage(\"search_tools_right\")"));
     // The production code still asks for exactly these names, so the list above is not stale.
     String proxy = sourceWithoutWhitespace("search/CancelSearchIconProxy.java");
     assertTrue(proxy.contains("getThemeImage(\"kill\")"), "update the preload list");
