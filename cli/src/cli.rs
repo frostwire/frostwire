@@ -102,6 +102,11 @@ pub enum Command {
         after_help = "Examples:\n  fw download 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a'\n  fw download c12fe1c06bba254a9dc9f519b335aa7c1367a88a   # info hash alone, peers from the DHT\n  fw download https://example.com/file.torrent --dir ~/Downloads\n  fw download ./file.torrent --wait --timeout 3600\n  fw download ./show.torrent --only '*.mkv' --only 'Extras/*'\n  fw download 'magnet:?xt=urn:btih:...' --sequential   # play while it downloads\n  fw download ./album.torrent --network i2p   # needs an I2P tracker and fw i2p start"
     )]
     Download(DownloadArgs),
+    /// Download and help preserve a torrent while other seeds are scarce.
+    #[command(
+        after_help = "Example: fw preserve ./model.torrent --min-seeds 5 --duration 30d --max-upload 100G"
+    )]
+    Preserve(crate::app::preserve::PreserveArgs),
     /// Show seeding progress, limits and reasons for stopping.
     #[command(after_help = "Examples: fw seeds --active, fw --json seeds --unlimited")]
     Seeds {

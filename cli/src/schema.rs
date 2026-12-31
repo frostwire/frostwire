@@ -46,6 +46,7 @@ pub fn schemas() -> BTreeMap<String, serde_json::Value> {
         ("start", of::<Envelope<StartReport>>()),
         ("stop", of::<Envelope<StopReport>>()),
         ("status", of::<Envelope<StatusReport>>()),
+        ("preserve", of::<Envelope<DownloadReport>>()),
         (
             "budget",
             of::<Envelope<crate::engine::accounting::Report>>(),

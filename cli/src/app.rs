@@ -16,6 +16,8 @@
 //! assert!(done.data["magnet"].as_str().unwrap().starts_with("magnet:?xt=urn:btih:c12f"));
 //! ```
 
+/// Preservation command and publisher verification.
+pub mod preserve;
 use crate::cli::{
     Cli, Command, CreateArgs, DownloadArgs, I2pCommand, IcebridgeCommand, IpFilterCommand,
     LibraryCommand, LibraryListArgs, MagnetCommand, SearchArgs, SettingsCommand, VideoArgs,
@@ -248,6 +250,7 @@ pub fn command_name(cmd: &Command) -> &'static str {
         Command::Stop => "stop",
         Command::Status => "status",
         Command::Download(_) => "download",
+        Command::Preserve(_) => "preserve",
         Command::Seeds { .. } => "seeds",
         Command::Stats => "stats",
         Command::Budget => "budget",
@@ -382,7 +385,7 @@ fn needs_policy_engine(c: &Command) -> bool {
             keep_if_seeds_below,
             ..
         } => *publish || *no_publish || seed_bytes.is_some() || keep_if_seeds_below.is_some(),
-        Command::Resume { .. } | Command::Seeds { .. } => true,
+        Command::Preserve(_) | Command::Resume { .. } | Command::Seeds { .. } => true,
         _ => false,
     }
 }
@@ -395,7 +398,7 @@ fn dispatch(home: &Home, cli: &Cli) -> Result<Done> {
         Command::Stop => stop(home),
         Command::Status => status(home, style),
         Command::Download(a) => download(home, a, style, progress),
-        Command::Seeds { .. } | Command::Stats | Command::Budget => {
+        Command::Preserve(_) | Command::Seeds { .. } | Command::Stats | Command::Budget => {
             contribution(home, cli, style)
         }
         Command::Transfers => {
@@ -1763,7 +1766,9 @@ fn sharing_summary(t: &Transfer) -> String {
 }
 
 fn contribution(home: &Home, cli: &Cli, style: Style) -> Result<Done> {
+    let progress = !cli.json;
     match &cli.command {
+        Command::Preserve(a) => preserve::preserve(home, a, style, progress),
         Command::Seeds {
             active,
             stopped,
