@@ -85,12 +85,9 @@ Windows logic is covered by the ported tests.
 
 ## Fuzzing
 
-`fuzz/` is a cargo-fuzz crate in its own workspace, with these targets: `magnet`, `input`
-(download sources, peers, sizes), `search_json` (every engine's parser, JSON and Nyaa's RSS), `cli_args` (the whole clap
-parser), `vpn_routes`, `i2p_reply`, `protocol` (the engine's JSON lines), `settings`,
-`resume_data` (libtorrent snapshot reader), and `files` (the glob matcher and `fw priority`
-targets over arbitrary paths).
-The resume target uses the same `frostwire-rlibtorrent` version as the CLI to exercise
+`fuzz/` is a cargo-fuzz crate in its own workspace. `make fuzz-targets` lists its targets, and the
+code in `fuzz/fuzz_targets` says what each one feeds.
+The `resume_data` target uses the same `frostwire-rlibtorrent` version as the CLI to exercise
 snapshot parsing and metadata access directly. Its corpus includes a real, path-redacted
 snapshot. The native library built by `rlibtorrent-sys` has no sanitizer or coverage
 instrumentation here. Fuzzing sees Rust-side branches, not native parser coverage; a clean

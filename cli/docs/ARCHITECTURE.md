@@ -49,9 +49,9 @@
   one started at the same instant, fails with `conflict`. A `daemon.json` whose port nobody
   listens on is left over from a crash and is replaced.
 - **Protocol:** one request per connection. The client sends one JSON line,
-  `{"token": "...", "request": {"op": "status" | "add" | "list" | "get" | "pause" | "resume" |
-  "remove" | "reload_settings" | "shutdown", ...}}`, and the engine answers with one line,
-  `{"ok": true, "data": ...}` or `{"ok": false, "error": {...}}`. Lines are capped at 8 MiB.
+  such as `{"token": "...", "request": {"op": "pause", "id": "c12f"}}`, and the engine answers with
+  one line, `{"ok": true, "data": ...}` or `{"ok": false, "error": {...}}`. `protocol::Request` lists
+  every operation. The engine reads at most 64 KiB of a request, the client 8 MiB of an answer.
   Tokens are compared in constant time.
   - Why TCP on loopback plus a token, rather than a Unix socket? It works the same way on Windows,
     and the token stops other local users and browsers from driving the engine (the file holding
