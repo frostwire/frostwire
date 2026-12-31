@@ -15,9 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.frostwire.bittorrent.LocalEngine.Events;
+import com.frostwire.jlibtorrent.TorrentHandle;
 import com.frostwire.jlibtorrent.TorrentInfo;
 import com.frostwire.transfers.TransferState;
 import java.io.File;
@@ -28,6 +30,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -153,6 +156,115 @@ class BTDownloadRemoveTest {
   }
 
   @Test
+  void removalDuringPauseStopsTheRemainingCallsEvenAfterRebind() {
+    FakeTorrentHandle handle = new FakeTorrentHandle(null);
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    FakeTorrentHandle replacement = new FakeTorrentHandle(null);
+    handle.onControl =
+        () -> {
+          handle.valid = false;
+          dl.rebind(new TorrentHandle(replacement));
+          throw new RuntimeException("removed");
+        };
+
+    dl.pause();
+
+    assertFalse(handle.valid);
+    assertEquals(1, handle.calls().size());
+    assertTrue(replacement.calls().isEmpty());
+    assertTrue(dl.wasPaused(), "what the user asked for stays recorded");
+  }
+
+  @Test
+  void removalDuringResumeStopsTheRemainingCalls() {
+    FakeTorrentHandle handle = new FakeTorrentHandle(null);
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    handle.onControl =
+        () -> {
+          if (handle.calls().size() == 2) {
+            handle.valid = false;
+            throw new RuntimeException("removed");
+          }
+        };
+
+    dl.resume();
+
+    assertFalse(handle.valid);
+    assertEquals(2, handle.calls().size());
+  }
+
+  @Test
+  void failedPauseKeepsTheSuccessfulPauseAfterRebind() {
+    assertActionSurvivesRebind(false, BTDownload::pause, "pause");
+  }
+
+  @Test
+  void failedResumeKeepsTheSuccessfulResumeAfterRebind() {
+    assertActionSurvivesRebind(true, BTDownload::resume, "resume");
+  }
+
+  private void assertActionSurvivesRebind(
+      boolean initiallyPaused, Consumer<BTDownload> action, String call) {
+    FakeTorrentHandle handle = new FakeTorrentHandle(null);
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    dl.getExtra().put(BTDownload.WAS_PAUSED_EXTRA_KEY, Boolean.toString(initiallyPaused));
+    FakeTorrentHandle replacement = new FakeTorrentHandle(null);
+    handle.onControl =
+        () -> {
+          if (handle.calls().size() == 2) {
+            handle.valid = false;
+            dl.rebind(new TorrentHandle(replacement));
+            action.accept(dl);
+            throw new RuntimeException("removed");
+          }
+        };
+
+    action.accept(dl);
+
+    assertTrue(replacement.calls().contains(call));
+    assertEquals(!initiallyPaused, dl.wasPaused());
+  }
+
+  @Test
+  void theUsersPauseIsRecordedBeforeTheTorrentPauses() {
+    // I2P coming back in between must see it, or it would resume what the user just paused.
+    FakeTorrentHandle handle = new FakeTorrentHandle(null);
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    local.engine.holdForI2p(dl.getInfoHash());
+    java.util.List<Boolean> seen = new java.util.ArrayList<>();
+    handle.onControl = () -> seen.add(dl.wasPaused() && !dl.isWaitingForI2p());
+
+    dl.pause();
+
+    assertFalse(seen.isEmpty());
+    assertFalse(seen.contains(false));
+  }
+
+  @Test
+  void aLiveTorrentsFailureReachesTheCallerUnchanged() {
+    FakeTorrentHandle handle = new FakeTorrentHandle(null);
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    RuntimeException failure = new RuntimeException("still valid");
+    handle.onControl =
+        () -> {
+          throw failure;
+        };
+
+    assertSame(failure, assertThrows(RuntimeException.class, dl::forceRecheck));
+  }
+
+  @Test
+  void resumeSkipsAnInvalidHandle() {
+    FakeTorrentHandle handle = new FakeTorrentHandle(null);
+    BTDownload dl = new BTDownload(local.engine, new TorrentHandle(handle));
+    handle.valid = false;
+
+    dl.resume();
+
+    assertTrue(handle.calls().isEmpty());
+  }
+
+  @Test
   void theControlsOfATransferWhoseTorrentIsGoneDoNothing() throws Exception {
     BTDownload dl = addAlbum(1);
     dl.remove(true, false);
@@ -162,6 +274,15 @@ class BTDownloadRemoveTest {
     dl.setUploadRateLimit(10_000);
     dl.requestTrackerAnnounce();
     dl.requestTrackerScrape();
+    dl.forceRecheck();
+    boolean paused = dl.wasPaused();
+    dl.pause();
+    assertEquals(paused, dl.wasPaused());
+    dl.resume();
+    assertEquals(paused, dl.wasPaused());
+    dl.setSequentialDownload(true);
+    dl.setSequentialDownload(false);
+    dl.trackers(Set.of("https://example.org/announce"));
 
     assertEquals(0, dl.getDownloadRateLimit());
     assertEquals(0, dl.getUploadRateLimit());

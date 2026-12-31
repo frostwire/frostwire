@@ -61,6 +61,7 @@ final class FakeTorrentHandle extends torrent_handle {
 
   final AtomicInteger resumeDataRequests = new AtomicInteger();
   final List<String> calls = new ArrayList<>();
+  Runnable onControl = () -> {};
 
   FakeTorrentHandle(TorrentInfo metadata) {
     super(0, false);
@@ -244,6 +245,7 @@ final class FakeTorrentHandle extends torrent_handle {
 
   private synchronized void record(String call) {
     calls.add(call);
+    onControl.run();
   }
 
   synchronized List<String> calls() {

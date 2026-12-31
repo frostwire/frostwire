@@ -35,6 +35,7 @@ import java.io.File;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
@@ -938,8 +939,15 @@ public final class BTDownload implements BittorrentDownload {
     }
     // Whoever pauses it now owns the pause: I2P coming back must not resume it.
     engine.releaseI2pHold(canonicalHash);
-    th.unsetFlags(TorrentFlags.AUTO_MANAGED);
-    th.pause();
+    boolean paused =
+        withValidHandle(
+            handle -> {
+              handle.unsetFlags(TorrentFlags.AUTO_MANAGED);
+              handle.pause();
+            });
+    if (!paused) {
+      return;
+    }
     invalidateStatusCache();
     com.frostwire.concurrent.concurrent.ThreadExecutor.startThread(
         () -> doResumeData(true), "BTDownload::pause() saveResumeData");
@@ -953,15 +961,16 @@ public final class BTDownload implements BittorrentDownload {
    * {@linkplain #isStoppedByError() an error stopped} tries again.
    */
   public void resume() {
-    if (!th.isValid()) {
-      return;
-    }
+    withValidHandle(this::resume);
+  }
+
+  private void resume(TorrentHandle handle) {
     // After a failed write libtorrent only uploads; a resume alone does not end that.
     pausedByFinishing = false;
     recheckIfUnwritten(getCachedStatus()); // the UI thread may ask
     fileErrorCode = 0;
-    th.unsetFlags(TorrentFlags.UPLOAD_MODE);
-    if (engine.isNetworkBlocked(th)) {
+    handle.unsetFlags(TorrentFlags.UPLOAD_MODE);
+    if (engine.isNetworkBlocked(handle)) {
       // I2P only without a usable I2P: the resume must not open the clearnet door, it waits.
       extra.put(WAS_PAUSED_EXTRA_KEY, Boolean.FALSE.toString());
       engine.holdForI2p(canonicalHash);
@@ -972,8 +981,8 @@ public final class BTDownload implements BittorrentDownload {
     }
     engine.releaseI2pHold(canonicalHash);
     extra.put(WAS_PAUSED_EXTRA_KEY, Boolean.FALSE.toString());
-    th.setFlags(TorrentFlags.AUTO_MANAGED);
-    th.resume();
+    handle.setFlags(TorrentFlags.AUTO_MANAGED);
+    handle.resume();
     invalidateStatusCache();
     com.frostwire.concurrent.concurrent.ThreadExecutor.startThread(
         () -> doResumeData(true), "BTDownload::resume() saveResumeData");
@@ -1263,12 +1272,32 @@ public final class BTDownload implements BittorrentDownload {
     return uri.toString();
   }
 
+  // Removal can invalidate the handle between the check and any native call. Both checks
+  // must refer to the same handle, even if rebind replaces th in the meantime.
+  private boolean withValidHandle(Consumer<TorrentHandle> operation) {
+    TorrentHandle handle = th;
+    if (!handle.isValid()) {
+      return false;
+    }
+    try {
+      operation.accept(handle);
+      return true;
+    } catch (RuntimeException e) {
+      if (handle.isValid()) {
+        throw e;
+      }
+      return false;
+    }
+  }
+
   /**
    * Returns this torrent's download rate limit in bytes per second; 0 or less means unlimited.
    * Reads from libtorrent.
    */
   public int getDownloadRateLimit() {
-    return th.isValid() ? th.getDownloadLimit() : 0;
+    int[] limit = {0};
+    withValidHandle(handle -> limit[0] = handle.getDownloadLimit());
+    return limit[0];
   }
 
   /**
@@ -1277,9 +1306,7 @@ public final class BTDownload implements BittorrentDownload {
    * @param limit bytes per second; 0 means unlimited (as the UI uses it)
    */
   public void setDownloadRateLimit(int limit) {
-    if (th.isValid()) {
-      th.setDownloadLimit(limit);
-    }
+    withValidHandle(handle -> handle.setDownloadLimit(limit));
   }
 
   /**
@@ -1287,7 +1314,9 @@ public final class BTDownload implements BittorrentDownload {
    * from libtorrent.
    */
   public int getUploadRateLimit() {
-    return th.isValid() ? th.getUploadLimit() : 0;
+    int[] limit = {0};
+    withValidHandle(handle -> limit[0] = handle.getUploadLimit());
+    return limit[0];
   }
 
   /**
@@ -1296,23 +1325,17 @@ public final class BTDownload implements BittorrentDownload {
    * @param limit bytes per second; 0 means unlimited (as the UI uses it)
    */
   public void setUploadRateLimit(int limit) {
-    if (th.isValid()) {
-      th.setUploadLimit(limit);
-    }
+    withValidHandle(handle -> handle.setUploadLimit(limit));
   }
 
   /** Asks libtorrent to re-announce to all of the torrent's trackers right away. */
   public void requestTrackerAnnounce() {
-    if (th.isValid()) {
-      th.forceReannounce();
-    }
+    withValidHandle(TorrentHandle::forceReannounce);
   }
 
   /** Asks libtorrent to scrape the torrent's tracker for the seed and peer counts. */
   public void requestTrackerScrape() {
-    if (th.isValid()) {
-      th.scrapeTracker();
-    }
+    withValidHandle(TorrentHandle::scrapeTracker);
   }
 
   /**
@@ -1320,10 +1343,7 @@ public final class BTDownload implements BittorrentDownload {
    * goes through the checking state meanwhile. Does nothing for an invalid handle.
    */
   public void forceRecheck() {
-    if (!th.isValid()) {
-      return;
-    }
-    th.forceRecheck();
+    withValidHandle(TorrentHandle::forceRecheck);
   }
 
   /**
@@ -1348,12 +1368,18 @@ public final class BTDownload implements BittorrentDownload {
    * @param trackers the announce URLs that become the whole tracker list
    */
   public void trackers(Set<String> trackers) {
-    List<AnnounceEntry> list = new ArrayList<>(trackers.size());
-    for (String url : trackers) {
-      list.add(new AnnounceEntry(url));
+    boolean replaced =
+        withValidHandle(
+            handle -> {
+              List<AnnounceEntry> list = new ArrayList<>(trackers.size());
+              for (String url : trackers) {
+                list.add(new AnnounceEntry(url));
+              }
+              handle.replaceTrackers(list);
+            });
+    if (replaced) {
+      doResumeData(true);
     }
-    th.replaceTrackers(list);
-    doResumeData(true);
   }
 
   @Override
@@ -1478,19 +1504,15 @@ public final class BTDownload implements BittorrentDownload {
    * @param sequential {@code true} to download pieces in order
    */
   public void setSequentialDownload(boolean sequential) {
-    if (!th.isValid()) {
-      System.out.println(
-          "BTDownload::setSequentialDownload( "
-              + sequential
-              + ") aborted. Torrent Handle Invalid.");
-      return;
-    }
-    if (sequential) {
-      th.setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD);
-    } else {
-      th.unsetFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD);
-    }
-    invalidateStatusCache();
+    withValidHandle(
+        handle -> {
+          if (sequential) {
+            handle.setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD);
+          } else {
+            handle.unsetFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD);
+          }
+          invalidateStatusCache();
+        });
   }
 
   /**
