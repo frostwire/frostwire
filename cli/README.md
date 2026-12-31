@@ -36,7 +36,7 @@ cd cli && make install        # or: cargo install --path . --locked
 After publication, install the `fw` executable from crates.io with `cargo install frostwire --locked`.
 The same native build dependencies apply. See the [API reference](https://docs.frostwire.com/frostwire-cli/latest/frostwire/index.html).
 
-Installing an update is always your choice. Once a day, a published `fw` asks GitHub whether a newer version exists; `fw status`, and once a day any command on a terminal, then tell you how to update. `fw settings set update_check off` turns that off, and with VPN-Drop protection it waits for the VPN. Run `fw update --check` to compare versions on GitHub. Run `fw update` or `fw upgrade` to download a newer stable build, verify its size and SHA-256 digest, and replace the executable. Restart a running engine separately with `fw stop` and `fw start` when convenient.
+Installing an update is always your choice. Published builds check GitHub once a day. When a newer version is known, every interactive command, including `fw help`, ends with a highlighted notice and a copyable `fw upgrade` command (or `cargo install frostwire --locked` for Cargo installs). JSON and redirected commands omit this footer. `fw --json status` includes the update in its structured result. `fw settings set update_check off` turns that off, and with VPN-Drop protection it waits for the VPN. Run `fw update --check` to compare versions on GitHub. Run `fw update` or `fw upgrade` to download a newer stable build, verify its size and SHA-256 digest, and replace the executable. Restart a running engine separately with `fw stop` and `fw start` when convenient.
 
 ## First run
 

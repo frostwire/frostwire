@@ -5,7 +5,7 @@
 //! Updates from the official GitHub releases.
 //!
 //! Installing is always explicit: `fw update`. Published builds also ask GitHub once a day
-//! whether a newer version exists, so that `fw status` and, once a day, any command on a
+//! whether a newer version exists, so that `fw status` and every command on a
 //! terminal can say so. `fw settings set update_check off` turns that off. While VPN-Drop
 //! protection waits for a VPN, nothing is asked.
 use crate::error::{ErrorCode, FwError, Result};
@@ -44,7 +44,7 @@ impl fmt::Display for UpdateReport {
             ),
             Some(v) if self.update_available => write!(
                 f,
-                "fw {v} available (running {}). Run fw update to install.",
+                "fw {v} available (running {}). Run this command to install it.\n  fw upgrade",
                 self.current
             ),
             Some(_) => write!(f, "fw {} is up to date.", self.current),
@@ -104,8 +104,8 @@ impl fmt::Display for UpdateNotice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "fw {} is out, you have {}. To update: {}\nThen restart the engine, if it runs, with fw stop and fw start. What's new: {}",
-            self.latest, self.current, self.command, self.url
+            "fw {} is out (running {}). Release notes at {}\nRestart a running engine after upgrading with fw stop and fw start.\n  {}",
+            self.latest, self.current, self.url, self.command
         )
     }
 }
@@ -138,7 +138,7 @@ impl Memory {
 ///
 /// ```
 /// use frostwire::update::how_to_update;
-/// assert_eq!(how_to_update(std::path::Path::new("/opt/fw/fw")), "fw update");
+/// assert_eq!(how_to_update(std::path::Path::new("/opt/fw/fw")), "fw upgrade");
 /// ```
 #[must_use]
 pub fn how_to_update(exe: &Path) -> &'static str {
@@ -149,7 +149,7 @@ pub fn how_to_update(exe: &Path) -> &'static str {
     if by_cargo {
         "cargo install frostwire --locked"
     } else {
-        "fw update"
+        "fw upgrade"
     }
 }
 
@@ -165,7 +165,7 @@ pub fn known(home: &Home) -> Option<UpdateNotice> {
         current: current.to_string(),
         command: std::env::current_exe()
             .and_then(|p| p.canonicalize())
-            .map_or("fw update", |exe| how_to_update(&exe))
+            .map_or("fw upgrade", |exe| how_to_update(&exe))
             .into(),
         url: format!("https://github.com/frostwire/frostwire/releases/tag/fw-v{latest}"),
         latest: latest.to_string(),
@@ -210,6 +210,32 @@ pub fn refresh_with(
         memory.save(home);
     }
     true
+}
+
+/// Give short interactive commands a bounded opportunity to refresh a stale cache.
+/// A slow or offline connection must never prevent the command from finishing.
+pub(crate) fn refresh_terminal(home: &Home) {
+    if !crate::reports::is_release_build() {
+        return;
+    }
+    let now = crate::logs::now_secs();
+    let next = Memory::load(home).next_check;
+    if (next > now && next <= now.saturating_add(DAY))
+        || !Settings::load(home).is_ok_and(|s| s.update_check)
+    {
+        return;
+    }
+    let home = home.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let _ = std::thread::Builder::new()
+        .name("fw-terminal-update".into())
+        .spawn(move || {
+            if Settings::load(&home).is_ok_and(|s| !s.vpn_required || crate::vpn::detect().active) {
+                refresh_with(&home, now, github(Duration::from_secs(1)));
+            }
+            let _ = tx.send(());
+        });
+    let _ = rx.recv_timeout(Duration::from_millis(1250));
 }
 
 /// Runs the daily check on its own thread. The engine keeps `repeat`ing it; a command asks at

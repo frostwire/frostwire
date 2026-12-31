@@ -115,6 +115,7 @@ where
         && !json_requested
         && let Some(code) = setup::welcome()
     {
+        early_notice(&args, json_requested);
         return code;
     }
     let cli = match cli::Cli::try_parse_from(&args) {
@@ -130,6 +131,7 @@ where
                 && e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand)
             {
                 let _ = e.print();
+                early_notice(&args, json_requested);
                 return if e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand {
                     2
                 } else {
@@ -150,6 +152,7 @@ where
                     text.trim_end().trim_start_matches("error:")
                 );
             }
+            early_notice(&args, json_requested);
             return error::ErrorCode::Usage.exit_code();
         }
     };
@@ -170,21 +173,13 @@ where
                 outcome
             },
         );
-    match outcome {
+    let code = match outcome {
         Ok(done) => {
             if cli.json {
                 print_json(&output::success_json(done.command, done.data));
             } else if !done.human.is_empty() {
                 let mut out = output::Terminal::new(std::io::stdout().lock());
                 let _ = writeln!(out, "{}", done.human);
-            }
-            if let Some(text) = app::update_reminder(&cli) {
-                let style = output::Style::for_stream(cli.color, true);
-                let _ = writeln!(
-                    output::Terminal::new(std::io::stderr()),
-                    "\n{} {text}",
-                    style.yellow("update:")
-                );
             }
             0
         }
@@ -206,7 +201,46 @@ where
             }
             err.code.exit_code()
         }
+    };
+    print_notice(app::update_reminder(&cli));
+    code
+}
+
+fn print_notice(notice: Option<String>) {
+    if let Some(text) = notice {
+        let _ = std::io::stdout().flush();
+        let _ = writeln!(output::Terminal::new(std::io::stderr()), "\n{text}");
     }
+}
+
+// Clap returns help and version before constructing Cli, including for subcommands.
+fn early_notice(args: &[std::ffi::OsString], json: bool) {
+    if json {
+        return;
+    }
+    let mut home = None;
+    let mut color = output::ColorChoice::Auto;
+    let mut iter = args.iter().skip(1);
+    while let Some(arg) = iter.next() {
+        let text = arg.to_str().unwrap_or_default();
+        match text {
+            "--" => break,
+            "--home" => home = iter.next().map(std::path::Path::new),
+            "--color" => {
+                if let Some(value) = iter.next().and_then(|s| s.to_str()) {
+                    color = clap::ValueEnum::from_str(value, false).unwrap_or_default();
+                }
+            }
+            _ => {
+                if let Some(path) = text.strip_prefix("--home=") {
+                    home = Some(std::path::Path::new(path));
+                } else if let Some(value) = text.strip_prefix("--color=") {
+                    color = clap::ValueEnum::from_str(value, false).unwrap_or_default();
+                }
+            }
+        }
+    }
+    print_notice(app::terminal_notice(home, color));
 }
 
 fn first_line(text: &str) -> String {

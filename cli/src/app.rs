@@ -358,12 +358,10 @@ pub fn run(cli: &Cli) -> Result<Done> {
     dispatch(&home, cli)
 }
 
-/// What to tell a person after a command, once a day: that a newer fw exists. Nothing in
-/// `--json` mode, off a terminal, and for commands that say it themselves.
+/// Display a known update on the terminal after each human command.
 #[must_use]
 pub fn update_reminder(cli: &Cli) -> Option<String> {
     if cli.json
-        || !std::io::stderr().is_terminal()
         || matches!(
             cli.command,
             Command::Status | Command::Update { .. } | Command::Daemon
@@ -371,8 +369,24 @@ pub fn update_reminder(cli: &Cli) -> Option<String> {
     {
         return None;
     }
-    let home = Home::resolve(cli.home.as_deref()).ok()?;
-    crate::update::remind(&home, crate::logs::now_secs()).map(|n| n.to_string())
+    terminal_notice(cli.home.as_deref(), cli.color)
+}
+
+pub(crate) fn terminal_notice(
+    path: Option<&std::path::Path>,
+    color: crate::output::ColorChoice,
+) -> Option<String> {
+    if !interactive_output() {
+        return None;
+    }
+    let home = Home::resolve(path).ok()?;
+    crate::update::refresh_terminal(&home);
+    let notice = crate::update::known(&home)?;
+    Some(Style::for_stream(color, true).yellow(&notice.to_string()))
+}
+
+fn interactive_output() -> bool {
+    std::io::stderr().is_terminal() && std::io::stdout().is_terminal()
 }
 
 fn needs_policy_engine(c: &Command) -> bool {
@@ -398,7 +412,7 @@ fn dispatch(home: &Home, cli: &Cli) -> Result<Done> {
     match &cli.command {
         Command::Start { foreground } => start(home, *foreground),
         Command::Stop => stop(home),
-        Command::Status => status(home, style),
+        Command::Status => status(home, style, cli.json),
         Command::Download(a) => download(home, a, style, progress),
         Command::Preserve(_) | Command::Seeds { .. } | Command::Stats | Command::Budget => {
             contribution(home, cli, style)
@@ -472,10 +486,7 @@ fn dispatch(home: &Home, cli: &Cli) -> Result<Done> {
             identity(home, *create, file.as_deref(), *bits, style)
         }
         Command::Icebridge(cmd) => mesh_command(home, cmd),
-        Command::Update { check } => {
-            let report = crate::update::run(*check)?;
-            done("update", &report, report.to_string())
-        }
+        Command::Update { check } => update(*check, style),
         Command::Licenses => licenses(),
         Command::Skill => {
             let report = crate::skill::report();
@@ -1424,7 +1435,21 @@ fn stop(home: &Home) -> Result<Done> {
     }
 }
 
-fn status(home: &Home, style: Style) -> Result<Done> {
+fn update(check: bool, style: Style) -> Result<Done> {
+    let report = crate::update::run(check)?;
+    let summary = report.to_string();
+    let text = if report.update_available && !report.installed {
+        style.yellow(&summary)
+    } else {
+        summary
+    };
+    done("update", &report, text)
+}
+
+fn status(home: &Home, style: Style, json: bool) -> Result<Done> {
+    if !json && interactive_output() {
+        crate::update::refresh_terminal(home);
+    }
     let engine: Option<EngineStatus> = match client::request_as(home, &Request::Status) {
         Ok(s) => Some(s),
         Err(e) if e.code == ErrorCode::DaemonNotRunning => None,
@@ -1481,7 +1506,7 @@ fn status(home: &Home, style: Style) -> Result<Done> {
         }
     };
     if let Some(update) = &r.update {
-        let _ = write!(human, "\n{} {update}", style.yellow("update:"));
+        let _ = write!(human, "\n\n{}", style.yellow(&update.to_string()));
     }
     done("status", &r, human)
 }

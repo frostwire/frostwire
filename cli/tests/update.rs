@@ -81,7 +81,7 @@ fn check_only_selects_stable_cli() {
     assert_eq!(calls, 2);
     assert_eq!(result.latest.as_deref(), Some("9.10.0"));
     assert!(result.update_available && !result.installed);
-    assert!(result.to_string().contains("fw update"));
+    assert!(result.to_string().contains("fw upgrade"));
 }
 
 #[test]
@@ -320,7 +320,7 @@ fn a_person_is_reminded_once_a_day() {
     for part in [
         "9.0.0",
         env!("CARGO_PKG_VERSION"),
-        "fw update",
+        "fw upgrade",
         "fw stop",
         "/releases/tag/fw-v9.0.0",
     ] {
@@ -350,7 +350,7 @@ fn cargo_installs_are_told_to_use_cargo() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir(dir.path().join("bin")).unwrap();
     let exe = dir.path().join("bin").join("fw");
-    assert_eq!(how_to_update(&exe), "fw update");
+    assert_eq!(how_to_update(&exe), "fw upgrade");
     std::fs::write(dir.path().join(".crates.toml"), "").unwrap();
     assert_eq!(how_to_update(&exe), "cargo install frostwire --locked");
 }
@@ -364,11 +364,11 @@ fn status_tells_people_and_agents_about_an_update() {
     let update = &home.ok(&["status"])["update"];
     assert_eq!(update["latest"], "9.0.0");
     assert_eq!(update["current"], env!("CARGO_PKG_VERSION"));
-    assert_eq!(update["command"], "fw update");
+    assert_eq!(update["command"], "fw upgrade");
     let out = home.fw(&["status"]).output().unwrap();
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(
-        text.contains("fw 9.0.0 is out") && text.contains("fw update"),
+        text.contains("fw 9.0.0 is out") && text.contains("fw upgrade"),
         "{text}"
     );
     // A file that was damaged says nothing and breaks nothing.
@@ -378,4 +378,67 @@ fn status_tells_people_and_agents_about_an_update() {
     )
     .unwrap();
     assert!(home.ok(&["status"]).get("update").is_none());
+}
+
+#[test]
+fn a_cached_upgrade_never_appends_to_redirected_commands() {
+    let home = common::TestHome::new();
+    let at = frostwire::paths::Home::at(home.path());
+    assert!(refresh_with(&at, 0, |_, _| Ok(listing("fw-v9.0.0"))));
+    for args in [
+        &["help"][..],
+        &["--version"],
+        &["version"],
+        &["--json", "version"],
+    ] {
+        let out = home.fw(args).output().unwrap();
+        assert!(out.status.success() && out.stderr.is_empty());
+        assert!(!String::from_utf8_lossy(&out.stdout).contains("9.0.0 is out"));
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn interactive_help_and_commands_repeat_the_cached_upgrade_on_a_terminal() {
+    let home = common::TestHome::new();
+    let at = frostwire::paths::Home::at(home.path());
+    assert!(refresh_with(&at, frostwire::logs::now_secs(), |_, _| Ok(
+        listing("fw-v9.0.0")
+    )));
+    let run = |args: &[&str]| {
+        let out = std::process::Command::new("/usr/bin/script")
+            .args(["-q", "/dev/null", env!("CARGO_BIN_EXE_fw"), "--home"])
+            .arg(home.path())
+            .args(args)
+            .env_remove("FW_JSON")
+            .env_remove("NO_COLOR")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).replace('\r', "")
+    };
+    for args in [
+        &["help"][..],
+        &["--help"],
+        &["download", "--help"],
+        &["--version"],
+        &["version"],
+        &["status"],
+    ] {
+        let text = run(args);
+        assert_eq!(text.matches("9.0.0 is out").count(), 1, "{args:?} {text}");
+        let footer = text.split("9.0.0 is out").last().unwrap();
+        assert!(
+            footer.contains("\x1b[") && footer.trim_end().ends_with("fw upgrade\x1b[0m"),
+            "{footer}"
+        );
+    }
+    assert!(
+        run(&["--color=never", "help"])
+            .trim_end()
+            .ends_with("fw upgrade")
+    );
+    assert!(!run(&["--json", "version"]).contains("9.0.0 is out"));
+    home.ok(&["settings", "set", "update_check", "off"]);
+    assert!(!run(&["help"]).contains("9.0.0 is out"));
 }
