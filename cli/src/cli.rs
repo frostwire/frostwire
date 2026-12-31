@@ -506,9 +506,26 @@ pub struct WatchArgs {
     /// Stop once the transfer finishes or its state is error (needs an id).
     #[arg(long, requires = "id")]
     pub until_complete: bool,
+    /// Wait until paused, stopped, removed or failed.
+    #[arg(long, requires="id", conflicts_with_all=["until_complete","until_ratio"])]
+    pub until_stopped: bool,
+    /// Observe a positive ratio target without changing the transfer.
+    #[arg(long, requires="id", conflicts_with="until_complete", value_parser=parse_target)]
+    pub until_ratio: Option<crate::seeding::Ratio>,
+    /// Include seeding lifecycle events.
+    #[arg(long)]
+    pub seeding_events: bool,
     /// Seconds between looks at the engine.
     #[arg(long, default_value_t = 1.0, value_name = "SECONDS", value_parser = parse_interval)]
     pub interval: f64,
+}
+
+fn parse_target(text: &str) -> Result<crate::seeding::Ratio, String> {
+    let r = crate::units::parse_ratio(text).map_err(|e| e.message)?;
+    if r.milli() == 0 {
+        return Err("choose a positive ratio".into());
+    }
+    Ok(r)
 }
 
 fn parse_interval(text: &str) -> Result<f64, String> {

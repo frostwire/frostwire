@@ -22,6 +22,7 @@
 //! assert_eq!(events[0].previous_state, Some(TransferState::Downloading));
 //! ```
 
+use crate::seeding::StopReason;
 use crate::transfer::{Transfer, TransferState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,16 @@ pub enum EventKind {
     Metadata,
     /// Its state changed (`previous_state` says from what).
     State,
+    /// All wanted data is present and the transfer began seeding.
+    SeedingStarted,
+    /// The engine reached its upload ratio.
+    SeedRatioReached,
+    /// The engine reached its active seeding time limit.
+    SeedTimeReached,
+    /// The engine reached its per-transfer upload byte budget.
+    SeedBudgetReached,
+    /// The transfer left active seeding or finished directly into a policy pause.
+    SeedingStopped,
     /// It was removed.
     Removed,
 }
@@ -52,6 +63,11 @@ impl EventKind {
             EventKind::Added => "added",
             EventKind::Metadata => "metadata",
             EventKind::State => "state",
+            EventKind::SeedingStarted => "seeding_started",
+            EventKind::SeedRatioReached => "seed_ratio_reached",
+            EventKind::SeedTimeReached => "seed_time_reached",
+            EventKind::SeedBudgetReached => "seed_budget_reached",
+            EventKind::SeedingStopped => "seeding_stopped",
             EventKind::Removed => "removed",
         }
     }
@@ -73,23 +89,47 @@ pub struct WatchEvent {
 }
 
 /// Why `fw watch` ended, in its final `watch` envelope.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct WatchReport {
     /// How many events it printed.
     pub events: u64,
-    /// `timeout` (after `--timeout`), `complete` (with `--until-complete`, the transfer
-    /// finished), `error` (with `--until-complete`, the transfer's state is `error`: its last
-    /// event has `transfer.error`) or `removed` (the watched transfer was removed).
+    /// `timeout`, `complete`, `error`, `removed`, `paused`, a transfer's
+    /// `stop_reason`, or `ratio_target` when the observed ratio reached `--until-ratio`.
     pub reason: String,
+    /// Latest sample for a seeding watch of one transfer. For a removal this
+    /// describes the last observation before the transfer disappeared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transfer: Option<Transfer>,
 }
 
 /// Remembers the last look at the transfers and turns the next one into events.
 #[derive(Debug, Default)]
 pub struct Watcher {
     seen: Option<BTreeMap<String, Transfer>>,
+    seeding_events: bool,
 }
 
 impl Watcher {
+    /// Include seeding transitions and reached limits after the ordinary state event.
+    /// The first observation still produces only `present`.
+    ///
+    /// ```
+    /// use frostwire::watch::{EventKind, Watcher};
+    /// use frostwire::transfer::{Transfer, TransferState};
+    /// let mut w = Watcher::with_seeding_events();
+    /// let mut t = Transfer::example();
+    /// w.look(std::slice::from_ref(&t), 0);
+    /// t.state = TransferState::Seeding;
+    /// assert_eq!(w.look(&[t], 1)[1].event, EventKind::SeedingStarted);
+    /// ```
+    #[must_use]
+    pub fn with_seeding_events() -> Self {
+        Self {
+            seen: None,
+            seeding_events: true,
+        }
+    }
+
     /// The events between the last look and `now` (seen at `at`, Unix seconds). The first look
     /// reports every transfer as [`EventKind::Present`].
     pub fn look(&mut self, now: &[Transfer], at: u64) -> Vec<WatchEvent> {
@@ -100,7 +140,7 @@ impl Watcher {
                 .iter()
                 .map(|t| event(EventKind::Present, t, None, at))
                 .collect(),
-            Some(before) => diff(before, now, at),
+            Some(before) => changes(before, now, at, self.seeding_events),
         };
         self.seen = Some(current);
         events
@@ -130,6 +170,15 @@ fn event(kind: EventKind, t: &Transfer, previous: Option<TransferState>, at: u64
 /// ```
 #[must_use]
 pub fn diff(before: &BTreeMap<String, Transfer>, now: &[Transfer], at: u64) -> Vec<WatchEvent> {
+    changes(before, now, at, false)
+}
+
+fn changes(
+    before: &BTreeMap<String, Transfer>,
+    now: &[Transfer],
+    at: u64,
+    seeding_events: bool,
+) -> Vec<WatchEvent> {
     let mut out = Vec::new();
     for t in now {
         match before.get(&t.id) {
@@ -141,6 +190,9 @@ pub fn diff(before: &BTreeMap<String, Transfer>, now: &[Transfer], at: u64) -> V
                 if old.state != t.state {
                     out.push(event(EventKind::State, t, Some(old.state), at));
                 }
+                if seeding_events {
+                    seed_changes(old, t, |kind| out.push(event(kind, t, None, at)));
+                }
             }
         }
     }
@@ -150,4 +202,26 @@ pub fn diff(before: &BTreeMap<String, Transfer>, now: &[Transfer], at: u64) -> V
         }
     }
     out
+}
+
+fn seed_changes(old: &Transfer, t: &Transfer, mut emit: impl FnMut(EventKind)) {
+    // Both Finished (selective downloads) and Seeding upload wanted content.
+    if t.state.is_complete() {
+        if !old.state.is_complete() {
+            emit(EventKind::SeedingStarted);
+        }
+        return;
+    }
+    let policy_stop = t.stop_reason.is_some() && old.stop_reason != t.stop_reason;
+    if policy_stop {
+        match t.stop_reason {
+            Some(StopReason::Ratio) => emit(EventKind::SeedRatioReached),
+            Some(StopReason::Time) => emit(EventKind::SeedTimeReached),
+            Some(StopReason::Bytes) => emit(EventKind::SeedBudgetReached),
+            _ => {}
+        }
+    }
+    if old.state.is_complete() || policy_stop {
+        emit(EventKind::SeedingStopped);
+    }
 }

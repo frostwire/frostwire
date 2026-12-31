@@ -105,6 +105,11 @@ fn events_serialize_with_snake_case_names() {
         EventKind::Metadata,
         EventKind::State,
         EventKind::Removed,
+        EventKind::SeedingStarted,
+        EventKind::SeedRatioReached,
+        EventKind::SeedTimeReached,
+        EventKind::SeedBudgetReached,
+        EventKind::SeedingStopped,
     ] {
         assert_eq!(
             serde_json::to_value(k).unwrap(),
@@ -191,7 +196,7 @@ fn until_complete_ends_when_the_transfer_fails() {
     assert_eq!(lines[1]["data"]["reason"], "error");
 }
 
-/// The person may resume it: only `--until-complete` waits for an end.
+/// Without a wait condition, a person can resume a failed transfer while it is watched.
 #[test]
 fn watch_alone_goes_on_after_a_failure() {
     let (lines, _) = watched(&failed(), false, &["--timeout", "1"]);
@@ -219,4 +224,121 @@ fn a_transfer_removed_while_its_files_are_written_ends_as_removed() {
     assert_eq!(lines.len(), 3, "{lines:?}");
     assert_eq!(lines[1]["data"]["event"], "removed");
     assert_eq!(lines[2]["data"]["reason"], "removed");
+}
+
+/// The regular stream stays unchanged. Opted-in clients see lifecycle events once per transition.
+#[test]
+fn seeding_events_report_limits_even_when_a_short_seed_is_between_polls() {
+    use frostwire::seeding::StopReason;
+    for (reason, event) in [
+        (StopReason::Ratio, EventKind::SeedRatioReached),
+        (StopReason::Time, EventKind::SeedTimeReached),
+        (StopReason::Bytes, EventKind::SeedBudgetReached),
+    ] {
+        let mut w = Watcher::with_seeding_events();
+        let mut t = Transfer::example();
+        w.look(std::slice::from_ref(&t), 1);
+        t.state = TransferState::Finished;
+        let started = w.look(std::slice::from_ref(&t), 2);
+        assert_eq!(started[1].event, EventKind::SeedingStarted);
+        t.state = TransferState::Seeding;
+        assert_eq!(w.look(std::slice::from_ref(&t), 3).len(), 1);
+
+        t.state = TransferState::Paused;
+        t.stop_reason = Some(reason);
+        t.sharing.uploaded_bytes = 718;
+        let stopped = w.look(std::slice::from_ref(&t), 4);
+        assert_eq!(stopped.len(), 3);
+        assert_eq!(stopped[1].event, event);
+        assert_eq!(stopped[2].event, EventKind::SeedingStopped);
+        assert_eq!(stopped[2].transfer.sharing.uploaded_bytes, 718);
+        assert_eq!(stopped[2].transfer.stop_reason, Some(reason));
+        assert_eq!(w.look(std::slice::from_ref(&t), 5).len(), 0);
+
+        let mut brief = Watcher::with_seeding_events();
+        brief.look(&[Transfer::example()], 0);
+        assert_eq!(brief.look(&[t], 1)[1].event, event);
+    }
+}
+
+/// Agents can finish a watch even when they arrive after a transfer stopped.
+#[test]
+fn stopped_reports_why_and_includes_last_counters() {
+    use frostwire::seeding::StopReason;
+    for (reason, expected) in [
+        (Some(StopReason::Ratio), "ratio"),
+        (Some(StopReason::Time), "time"),
+        (Some(StopReason::NoSeed), "no_seed"),
+        (Some(StopReason::Bytes), "bytes"),
+        (Some(StopReason::Swarm), "swarm"),
+        (Some(StopReason::Deadline), "deadline"),
+        (None, "paused"),
+    ] {
+        let mut t = Transfer::example();
+        t.state = TransferState::Paused;
+        t.stop_reason = reason;
+        t.sharing.seeding_seconds = 120;
+        let (lines, _) = watched(&t, false, &["--until-stopped", "--timeout", "2"]);
+        let report = &lines.last().unwrap()["data"];
+        assert_eq!(report["reason"], expected);
+        assert_eq!(report["transfer"]["sharing"]["seeding_seconds"], 120);
+    }
+    let (lines, _) = watched(&failed(), false, &["--until-stopped", "--timeout", "2"]);
+    assert_eq!(lines.last().unwrap()["data"]["reason"], "error");
+}
+
+/// Reaching an observed ratio is distinct from an earlier policy stop, and neither writes settings.
+#[test]
+fn watching_a_ratio_only_reads_the_engine() {
+    let mut t = Transfer::example();
+    t.state = TransferState::Seeding;
+    t.sharing.uploaded_bytes = 3_000;
+    let args = ["--until-ratio", "1.5", "--timeout", "2"];
+    let (lines, asked) = watched(&t, false, &args);
+    assert_eq!(lines.last().unwrap()["data"]["reason"], "ratio_target");
+    assert!(
+        asked
+            .iter()
+            .all(|r| matches!(r, Request::Get { .. } | Request::List))
+    );
+    t.sharing.uploaded_bytes -= 1;
+    t.state = TransferState::Paused;
+    t.stop_reason = Some(frostwire::seeding::StopReason::Ratio);
+    let (lines, _) = watched(&t, false, &args);
+    assert_eq!(lines.last().unwrap()["data"]["reason"], "ratio");
+}
+
+/// Timeout reports the latest sample even if the state never changed.
+#[test]
+fn seeding_timeout_preserves_the_last_snapshot() {
+    let t = transfer("abcd", TransferState::Seeding, 1);
+    let (lines, _) = watched(&t, false, &["--until-stopped", "--timeout", "0"]);
+    let report = &lines.last().unwrap()["data"];
+    assert_eq!(report["reason"], "timeout");
+    assert_eq!(report["transfer"]["id"], t.id);
+    let (ordinary, _) = watched(&t, false, &["--timeout", "0"]);
+    assert!(ordinary.last().unwrap()["data"].get("transfer").is_none());
+}
+
+/// Every wait has one transfer and one attainable, unambiguous condition.
+#[test]
+fn conflicting_or_meaningless_seeding_waits_are_rejected() {
+    use clap::Parser;
+    use frostwire::cli::Cli;
+
+    for args in [
+        &["--until-stopped"][..],
+        &["--until-ratio", "1"],
+        &["abcd", "--until-ratio", "0"],
+        &["abcd", "--until-ratio", "unlimited"],
+        &["abcd", "--until-ratio", "1", "--until-complete"],
+        &["abcd", "--until-ratio", "1", "--until-stopped"],
+        &["abcd", "--until-stopped", "--until-complete"],
+    ] {
+        assert!(
+            Cli::try_parse_from(["fw", "watch"].into_iter().chain(args.iter().copied())).is_err(),
+            "{args:?}"
+        );
+    }
+    assert!(Cli::try_parse_from(["fw", "watch", "--seeding-events"]).is_ok());
 }
