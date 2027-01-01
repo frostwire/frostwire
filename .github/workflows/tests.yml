@@ -115,6 +115,7 @@ jobs:
             --tests '*DownloadedSearchResultsTest' \
             --tests '*EmbeddedI2pRunnerTest' \
             --tests '*FileSystemWalkTest' \
+            --tests '*HlsAudioDownloaderTest' \
             --tests '*IceBridgeHostCacheTest' \
             --tests '*IdentityKeysTest' \
             --tests '*IdentityLifecycleTest' \
