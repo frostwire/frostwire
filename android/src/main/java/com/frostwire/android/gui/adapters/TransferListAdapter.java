@@ -33,6 +33,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -123,6 +124,8 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
 
   private final Map<String, TransferUiState> lastUiState = new HashMap<>();
 
+  private RecyclerView.AdapterDataObserver topKeeper;
+
   /**
    * Creates the adapter and submits the initial list.
    *
@@ -138,6 +141,26 @@ public class TransferListAdapter extends ListAdapter<Transfer, TransferListAdapt
     openOnClickListener = new OpenTransferFileClickListener(context);
     transferDetailsClickListener = new TransferDetailsClickListener(context);
     submitList(list == null ? Collections.emptyList() : new ArrayList<>(list));
+  }
+
+  /** A list at its top keeps showing its top: new downloads come in there, out of sight. */
+  @Override
+  public void onAttachedToRecyclerView(@NonNull RecyclerView list) {
+    topKeeper =
+        new RecyclerView.AdapterDataObserver() {
+          @Override
+          public void onItemRangeInserted(int start, int count) {
+            if (start == 0 && !list.canScrollVertically(-1)) {
+              list.scrollToPosition(0);
+            }
+          }
+        };
+    registerAdapterDataObserver(topKeeper);
+  }
+
+  @Override
+  public void onDetachedFromRecyclerView(@NonNull RecyclerView list) {
+    unregisterAdapterDataObserver(topKeeper);
   }
 
   @Override

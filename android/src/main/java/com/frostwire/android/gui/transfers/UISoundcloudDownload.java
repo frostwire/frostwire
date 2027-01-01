@@ -73,7 +73,7 @@ public class UISoundcloudDownload extends SoundcloudDownload {
 
     // Seed the finished HTTP download if seeding is enabled
     TorrentUtils.seedFinishedHttpDownloadIfEnabled(
-        savePath, getDisplayName(), Constants.FILE_TYPE_AUDIO, manager);
+        savePath, getDisplayName(), Constants.FILE_TYPE_AUDIO, manager, this);
     LOG.info("UISoundcloudDownload.onComplete() END for: " + getDisplayName());
   }
 

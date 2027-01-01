@@ -29,6 +29,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
@@ -153,6 +154,41 @@ public class TransferListAdapterTest {
     copy.clear();
     assertEquals(1, adapter.getList().size());
     assertEquals(1, adapter.getItemCount());
+  }
+
+  @Test
+  public void aNewDownloadShowsWhenTheListIsAtItsTop() {
+    List<Transfer> transfers = new ArrayList<>();
+    for (int i = 0; i < 20; i++) {
+      transfers.add(torrent("hash" + i, "Torrent " + i, TransferState.SEEDING));
+    }
+    TransferListAdapter adapter = new TransferListAdapter(activity, transfers);
+    settle(adapter, 20);
+    RecyclerView list = new RecyclerView(activity);
+    list.setLayoutManager(new LinearLayoutManager(activity));
+    list.setAdapter(adapter);
+    layOut(list);
+    assertTrue("there is more than fits", list.canScrollVertically(1));
+
+    transfers.add(0, torrent("new", "New", TransferState.DOWNLOADING));
+    adapter.updateList(transfers);
+    settle(adapter, 21);
+    layOut(list);
+    assertFalse("the new one shows", list.canScrollVertically(-1));
+
+    list.scrollBy(0, 300);
+    transfers.add(0, torrent("newer", "Newer", TransferState.DOWNLOADING));
+    adapter.updateList(transfers);
+    settle(adapter, 22);
+    layOut(list);
+    assertTrue("the list stays where the user scrolled it", list.canScrollVertically(-1));
+  }
+
+  private static void layOut(RecyclerView list) {
+    list.measure(
+        View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
+    list.layout(0, 0, 480, 400);
   }
 
   @Test

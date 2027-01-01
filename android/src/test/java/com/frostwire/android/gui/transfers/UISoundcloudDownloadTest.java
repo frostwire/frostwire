@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyByte;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
@@ -100,7 +101,7 @@ public class UISoundcloudDownloadTest {
     torrentUtils.verify(
         () ->
             TorrentUtils.seedFinishedHttpDownloadIfEnabled(
-                eq(d.getSavePath()), eq("A song"), anyByte(), eq(manager)));
+                eq(d.getSavePath()), eq("A song"), anyByte(), eq(manager), same(d)));
   }
 
   @Test

@@ -64,22 +64,10 @@ public final class TorrentUtils {
    * it. This method handles the configuration checks on the appropriate thread to avoid strict mode
    * violations.
    *
-   * @param savePath The path to the downloaded file
-   * @param displayName The display name for the download
-   * @param fileType The type of file (e.g., Constants.FILE_TYPE_AUDIO,
-   *     Constants.FILE_TYPE_DOCUMENTS)
-   * @param manager The TransferManager instance
-   */
-  public static void seedFinishedHttpDownloadIfEnabled(
-      File savePath, String displayName, byte fileType, TransferManager manager) {
-    seedFinishedHttpDownloadIfEnabled(savePath, displayName, fileType, manager, null);
-  }
-
-  /**
-   * Same as the four argument variant, and once the torrent is created and seeding, removes {@code
-   * httpTransfer} from the transfer manager so only the seeding row remains. The work runs on a
-   * dedicated HIGH_PRIORITY thread. Nothing happens if seeding is disabled, is Wi-Fi only while Wi-
-   * Fi is down, mobile data savings are on, or the file is missing.
+   * <p>Once the torrent is created and seeding, removes {@code httpTransfer} from the transfer
+   * manager so only the seeding row remains. The work runs on a dedicated HIGH_PRIORITY thread.
+   * Nothing happens if seeding is disabled, is Wi-Fi only while Wi- Fi is down, mobile data savings
+   * are on, or the file is missing.
    *
    * @param savePath the downloaded file
    * @param displayName the title for the file

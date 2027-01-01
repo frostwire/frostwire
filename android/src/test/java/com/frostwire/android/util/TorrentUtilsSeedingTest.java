@@ -186,7 +186,7 @@ public class TorrentUtilsSeedingTest {
         .thenReturn(mock(BittorrentDownload.class));
 
     TorrentUtils.seedFinishedHttpDownloadIfEnabled(
-        song, "A song", Constants.FILE_TYPE_AUDIO, manager);
+        song, "A song", Constants.FILE_TYPE_AUDIO, manager, null);
 
     verify(manager).ensureUiDownload(any(TorrentHandle.class));
   }
@@ -195,24 +195,24 @@ public class TorrentUtilsSeedingTest {
   public void aFinishedDownloadIsNotSeededWhenTheSettingsOrTheNetworkSayNo() {
     // seeding off
     TorrentUtils.seedFinishedHttpDownloadIfEnabled(
-        song, "A song", Constants.FILE_TYPE_AUDIO, manager);
+        song, "A song", Constants.FILE_TYPE_AUDIO, manager, null);
     // seeding on, but only on wifi, and wifi is down
     when(config.isSeedFinishedTorrents()).thenReturn(true);
     when(config.isSeedingEnabledOnlyForWifi()).thenReturn(true);
     when(network.isDataWIFIUp()).thenReturn(false);
     TorrentUtils.seedFinishedHttpDownloadIfEnabled(
-        song, "A song", Constants.FILE_TYPE_AUDIO, manager);
+        song, "A song", Constants.FILE_TYPE_AUDIO, manager, null);
     // wifi is up, but mobile data savings are on
     when(network.isDataWIFIUp()).thenReturn(true);
     when(manager.isMobileAndDataSavingsOn()).thenReturn(true);
     TorrentUtils.seedFinishedHttpDownloadIfEnabled(
-        song, "A song", Constants.FILE_TYPE_AUDIO, manager);
+        song, "A song", Constants.FILE_TYPE_AUDIO, manager, null);
     // everything allows it, but the file is gone
     when(manager.isMobileAndDataSavingsOn()).thenReturn(false);
     TorrentUtils.seedFinishedHttpDownloadIfEnabled(
-        new File(tmp.getRoot(), "gone.mp3"), "Gone", Constants.FILE_TYPE_AUDIO, manager);
+        new File(tmp.getRoot(), "gone.mp3"), "Gone", Constants.FILE_TYPE_AUDIO, manager, null);
     TorrentUtils.seedFinishedHttpDownloadIfEnabled(
-        null, "Nothing", Constants.FILE_TYPE_AUDIO, manager);
+        null, "Nothing", Constants.FILE_TYPE_AUDIO, manager, null);
 
     verify(manager, never()).ensureUiDownload(any(TorrentHandle.class));
   }
@@ -228,7 +228,7 @@ public class TorrentUtilsSeedingTest {
     when(activity.getFragmentByNavMenuId(R.id.menu_main_transfers)).thenReturn(fragment);
 
     TorrentUtils.seedFinishedHttpDownloadIfEnabled(
-        song, "A song", Constants.FILE_TYPE_AUDIO, manager);
+        song, "A song", Constants.FILE_TYPE_AUDIO, manager, null);
 
     verify(fragment).onTime(true);
   }
@@ -241,7 +241,7 @@ public class TorrentUtilsSeedingTest {
     activities.when(MainActivity::instance).thenThrow(new IllegalStateException("no activity"));
 
     TorrentUtils.seedFinishedHttpDownloadIfEnabled(
-        song, "A song", Constants.FILE_TYPE_AUDIO, manager);
+        song, "A song", Constants.FILE_TYPE_AUDIO, manager, null);
 
     verify(manager).ensureUiDownload(any(TorrentHandle.class));
   }
