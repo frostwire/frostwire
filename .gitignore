@@ -97,6 +97,8 @@ desktop/MCP_DESIGN_AND_PLAN.md
 *.aac
 *.ogg
 *.m4a
+# Synthetic silence for the fragmented MP4 playback test
+!/android/src/test/resources/com/andrew/apollo/song_in_pieces.m4a
 *.part
 *.ts  # transport stream (may contain media)
 

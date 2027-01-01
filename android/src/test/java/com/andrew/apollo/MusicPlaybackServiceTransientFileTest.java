@@ -71,6 +71,16 @@ public class MusicPlaybackServiceTransientFileTest {
     assertFalse(service.playTransientFile(null));
   }
 
+  /** As a song does that is played right after its download. */
+  @Test
+  public void aFileMediaStoreDoesNotKnowIsCalledByItsFileName() {
+    playTransient("/storage/emulated/0/Download/FrostWire/My Song.m4a");
+
+    assertEquals("My Song", service.getTrackName());
+    Player player = service.getSessions().get(0).getPlayer();
+    assertEquals("My Song", String.valueOf(player.getMediaMetadata().title));
+  }
+
   /** Neither has an audio id, so only their URIs tell them apart. */
   @Test
   public void anotherAppsFileAfterThisOneIsAnotherSong() {

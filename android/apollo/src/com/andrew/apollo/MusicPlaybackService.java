@@ -65,6 +65,7 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.Timeline;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.session.MediaNotification;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
@@ -103,6 +104,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntSupplier;
 import java.util.function.ToIntFunction;
+import org.apache.commons.io.FilenameUtils;
 
 /**
  * A background {@link Service} used to keep music playing between activities and when the user
@@ -2313,12 +2315,13 @@ public class MusicPlaybackService extends MediaSessionService {
   /**
    * Returns the song name
    *
-   * @return The current song name
+   * @return The current song name; for a file MediaStore doesn't know yet, its file name
    */
   public String getTrackName() {
     // synchronized (cursorLock) {
     if (mCursor == null || mCursor.isClosed()) {
-      return null;
+      final String path = mCurrentFilePath;
+      return path != null && path.startsWith("/") ? FilenameUtils.getBaseName(path) : null;
     }
     try {
       return mCursor.getString(mCursor.getColumnIndexOrThrow(AudioColumns.TITLE));
@@ -2969,10 +2972,14 @@ public class MusicPlaybackService extends MediaSessionService {
           }
         };
 
+    static DefaultMediaSourceFactory mediaSourceFactory(Context context) {
+      return new DefaultMediaSourceFactory(context, new SongExtractorsFactory());
+    }
+
     /** Builds the queue's ExoPlayer, bound to {@code looper}'s thread. */
     static ExoPlayer buildExoPlayer(Context context, Looper looper) {
       final ExoPlayer exoPlayer =
-          new ExoPlayer.Builder(context)
+          new ExoPlayer.Builder(context, mediaSourceFactory(context))
               .setHandleAudioBecomingNoisy(true)
               .setWakeMode(C.WAKE_MODE_LOCAL)
               .setLooper(looper)
