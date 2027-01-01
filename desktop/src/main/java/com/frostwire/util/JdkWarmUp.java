@@ -146,19 +146,14 @@ public final class JdkWarmUp {
           + "\u30ab\u30bf\u30ab\u30ca \u4e2d\u6587\u6f22\u5b57";
 
   /**
-   * Classes whose static initializers are slow and would otherwise run on the EDT: DragSource
-   * decodes the drag cursors (first mouse press in a drag-enabled table), SunGraphicsCallback
-   * brings up java.util.logging through its PlatformLogger (first container paint), and MigLayout's
-   * PlatformDefaults initializes UnitValue, which runs JavaBeans introspection
-   * (Introspector.getBeanInfo) when the main window builds its first MigLayout (Icebase
-   * #45e2b9508e6d).
+   * Classes whose static initializers are slow and would otherwise run on the EDT:
+   * SunGraphicsCallback brings up java.util.logging through its PlatformLogger (first container
+   * paint), and MigLayout's PlatformDefaults initializes UnitValue, which runs JavaBeans
+   * introspection (Introspector.getBeanInfo) when the main window builds its first MigLayout
+   * (Icebase #45e2b9508e6d).
    */
   static final List<String> CLASSES_TO_INITIALIZE =
       List.of(
-          "java.awt.dnd.DragSource",
-          // DragSource.startDrag creates the first DragSourceContext, whose static initializer
-          // ran on the EDT as the first drag from a table began (Icebase #e1c372ba0f4b).
-          "java.awt.dnd.DragSourceContext",
           "sun.awt.SunGraphicsCallback",
           "net.miginfocom.layout.PlatformDefaults",
           // The first component added to a MigLayout container initializes its wrapper, whose
@@ -1155,6 +1150,11 @@ public final class JdkWarmUp {
       LOG.warn("Painter warm-up failed: " + t.getMessage(), t);
     }
     initializeClasses(classesToInitialize(OSUtils.isWindows()));
+    try {
+      DragSourceWarmUp.warmUp();
+    } catch (Throwable t) {
+      LOG.warn("Drag source warm-up failed: " + t.getMessage(), t);
+    }
     try {
       // The first right-click menu built a SkinMenu, whose reflective field accessor the JVM
       // generated on the EDT (GitHub #1439).

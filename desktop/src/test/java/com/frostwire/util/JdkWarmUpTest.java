@@ -559,13 +559,10 @@ class JdkWarmUpTest {
     Class.forName(wrapper, false, JdkWarmUpTest.class.getClassLoader());
   }
 
-  /**
-   * The first drag from a table creates a DragSourceContext; its static initializer ran on the EDT
-   * (Icebase #e1c372ba0f4b) after DragSource itself was already warmed up.
-   */
+  /** See {@link DragSourceWarmUpTest} (Icebase #e1c372ba0f4b, #0c8fc22cb4a3). */
   @Test
-  void dragSourceContextIsInitializedOffTheEdt() {
-    assertTrue(JdkWarmUp.CLASSES_TO_INITIALIZE.contains("java.awt.dnd.DragSourceContext"));
+  void theDragClassesAreWarmedUp() throws Exception {
+    assertTrue(warmUpSource().contains("DragSourceWarmUp.warmUp();"));
   }
 
   /**
