@@ -1025,22 +1025,8 @@ The code is authoritative. Earlier documents and comments say otherwise in these
 
 - The 7.1.0 changelog lists `HOLE_PUNCH` for NAT traversal and a 5 s retransmission timeout. In v2, hole punching is disabled and the timeout is 15 s.
 
-- `DESIGN_RELAY_REGISTRY.md` describes relays forwarding “encrypted blobs”. No encryption exists. `ICEBRIDGE_REVISION_PLAN.md` correctly lists end-to-end encryption as not done.
-
 - The code and documents call the DHT items “BEP 46”. They are BEP 44 salted mutable items.
 
-- Comments describe search payloads as Base64url and bencode. They are standard Base64 and JSON.
-
 - The topology compiled defaults ($`M = 8`$, search TTL 2) are replaced at run time by the role profile ($`M = 32`$ or 6, search TTL 7).
-
-- `--rudp-port 0` binds an automatic port; the help text says it disables rUDP.
-
-- The `SPEC_KARMA_CHAIN` document lists `blockchain.info` as a third source, reverses the hash bytes and puts `ts` in the entry; the code uses two explorers that must agree, the displayed byte order, and does not sign the timestamp. It also predates anchor depth 6, format 2, paged publication and received karma.
-
-- `ICEBRIDGE.md` and `desktop/ICEBRIDGE_REVISION_PLAN.md` say multi-hop search forwarding is disabled (`ttl=0`). It is enabled (`IncomingSearchRequestHandler.MULTI_HOP_FORWARDING_ENABLED = true`); forwarders keep the requester’s signature and append themselves to the unsigned path.
-
-- `DESIGN_RELAY_REGISTRY.md` still describes a TCP identity port (6888). It is gone: peers are verified over rUDP, and the relay port opens no socket.
-
-- `ICEBRIDGE.md` says discovery probes 8 candidates at a time; the code uses 16 (`PeerDiscovery.DEFAULT_PROBE_CONCURRENCY`).
 
 - The 7.1.0 changelog describes `/route` as “localhost-trusted unsigned”; it is token-protected and unsigned.

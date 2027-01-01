@@ -29,7 +29,7 @@ import java.util.function.LongSupplier;
  * <pre>
  * {
  *   "v":   1,
- *   "pub": "base64url raw Ed25519 pub",
+ *   "pub": "raw Ed25519 public key in standard Base64 without padding",
  *   "rows": [ { "ih": "hex", "n": "name", "s": sizeBytes, "fc": fileCount } ... ],
  *   "ts":  epoch seconds
  * }

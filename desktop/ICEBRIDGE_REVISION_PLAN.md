@@ -1,3 +1,5 @@
+> This plan dates from July 2026. [ICEBRIDGE.md](../ICEBRIDGE.md) describes how IceBridge works today.
+
 # IceBridge / Distributed Relay Network — Revision Review & Execution Plan
 
 **Date:** 2026-07-08  

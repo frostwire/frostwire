@@ -36,11 +36,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * default DHT-backed source is {@link DhtIndexSource}. Tests can inject a fake source to avoid
  * spinning up a real DHT cluster.
  *
- * <p>The manifest format (published by {@link IndexAnnouncementPublisher} as a BEP 46 mutable DHT
- * item under {@link RelayConstants#BEP46_SALT_INDEX}) is a JSON object:
+ * <p>{@link DhtIndexSource} converts the bencoded manifest published by {@link
+ * IndexAnnouncementPublisher} under {@link RelayConstants#BEP46_SALT_INDEX} to JSON:
  *
  * <pre>
- * { "v": 1, "pub": "base64url", "rows": [{"ih":"hex","n":"name","s":123,"fc":1}], "ts": 1700000000
+ * { "v": 1, "pub": "standard Base64 without padding",
+ *   "rows": [{"ih":"hex","n":"name","s":123,"fc":1}], "ts": 1700000000
  * }
  * </pre>
  *
@@ -209,7 +210,7 @@ public final class RemoteIndexFetcher {
 
   /**
    * Build a signed JSON manifest suitable for sending as a catalog browse response. The {@code
-   * signature} is included as a base64url {@code sig} field.
+   * signature} is stored in {@code sig} as standard Base64 without padding.
    */
   public static byte[] buildManifestJson(
       int version, String pubB64, long timestamp, List<RemoteTorrentEntry> rows, byte[] signature) {

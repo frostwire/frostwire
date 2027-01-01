@@ -28,9 +28,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Endorses the distributed-search peer a download came from when the download completes
- * (SPEC_KARMA_CHAIN.md Step 7). The source is the verified signer of the search result the user
- * downloaded, which BTEngine attaches to the transfer ({@link
+ * Endorses the distributed-search peer a download came from when the download completes (see
+ * section 10 of {@code docs/whitepaper/icebridge-whitepaper.md}). The source is the verified signer
+ * of the search result the user downloaded, which BTEngine attaches to the transfer ({@link
  * BTDownload#getDistributedSourcePeerPub}) and keeps in its resume data. A download without one
  * endorses no one.
  *

@@ -23,7 +23,7 @@ import java.util.Map;
  * Immutable response message answering a {@link RemoteSearchRequest}. Carries the request's {@code
  * nonce} (correlation) and a list of result rows, plus a signature by the responder.
  *
- * <p>Each row is a bencoded dict:
+ * <p>Each row travels as a JSON object:
  *
  * <pre>
  * {
@@ -31,7 +31,7 @@ import java.util.Map;
  *   n:    name (UTF-8)
  *   s:    size in bytes
  *   fc:   file count
- *   pub:  base64url raw Ed25519 pub of the publisher (32 bytes)
+ *   pub:  publisher's 32-byte Ed25519 public key in standard Base64 without padding
  *   nid:  hex SHA-1 node id of the publisher (20 bytes, optional)
  *   bt:   comma-separated host:port BT listen endpoints of the responder
  *         (optional, v3+; signed inside the row domain so mesh hops
@@ -39,9 +39,7 @@ import java.util.Map;
  * }
  * </pre>
  *
- * <p>The signature covers a canonical byte form: {@code v|nonce|ts|rows_hash} where {@code
- * rows_hash} is SHA-256 of the bencoded rows. This lets a single signature attest to the whole
- * result set without having to sign each row individually.
+ * <p>The responder signs {@link #canonicalBytes()}, which includes a hash of the bencoded rows.
  */
 public final class RemoteSearchResponse {
 
