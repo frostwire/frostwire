@@ -41,7 +41,6 @@ import java.awt.event.*;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import javax.swing.*;
 import org.limewire.util.StringUtils;
@@ -109,6 +108,22 @@ public class GoogleSearchField extends SearchField {
       }
     } else {
       hidePopup();
+    }
+  }
+
+  /**
+   * The answer to the request for {@code typed}: shows the suggestions, or hides those of an
+   * earlier text when there are none. Does nothing when the field has another text by now, or the
+   * user left it.
+   */
+  void showSuggestions(String typed, List<String> suggestions) {
+    if (!typed.equals(getText())) {
+      return;
+    }
+    if (suggestions.isEmpty()) {
+      hidePopup();
+    } else if (isFocusOwner()) {
+      showPopup(suggestions.iterator());
     }
   }
 
@@ -197,7 +212,7 @@ public class GoogleSearchField extends SearchField {
   private static final class SuggestionsThread extends Thread {
     private final String constraint;
     private final GoogleSearchField input;
-    private boolean cancelled;
+    private volatile boolean cancelled;
 
     SuggestionsThread(String constraint, GoogleSearchField input) {
       this.constraint = constraint;
@@ -215,33 +230,29 @@ public class GoogleSearchField extends SearchField {
     }
 
     public void run() {
+      List<String> suggestions = fetch();
+      if (!isCancelled()) {
+        GUIMediator.safeInvokeLater(() -> input.showSuggestions(constraint, suggestions));
+      }
+    }
+
+    /** What the service suggests, empty when it does not answer. */
+    private List<String> fetch() {
       try {
         String url =
             String.format(SUGGESTIONS_URL, URLEncoder.encode(constraint, StandardCharsets.UTF_8));
         HttpClient httpClient = HttpClientFactory.getInstance(HttpClientFactory.HttpContext.MISC);
         String js = httpClient.get(url, HTTP_QUERY_TIMEOUT);
-        String json = stripJs(js);
-        if (!isCancelled()) {
-          JsonArray arr = JsonParser.parseString(json).getAsJsonArray();
-          final List<String> suggestions = readSuggestions(arr.get(1).getAsJsonArray());
-          GUIMediator.safeInvokeLater(
-              () -> {
-                Iterator<String> it = suggestions.iterator();
-                if (it.hasNext())
-                  if (!StringUtils.isNullOrEmpty(input.getText(), true)) {
-                    input.showPopup(it);
-                  } else input.hidePopup();
-              });
-        }
+        JsonArray answer = JsonParser.parseString(stripJs(js)).getAsJsonArray();
+        return readSuggestions(answer.get(1).getAsJsonArray());
       } catch (Throwable e) {
-        // ignore
+        return List.of();
       }
     }
 
     private List<String> readSuggestions(JsonArray array) {
-      String t = input.getText();
       List<String> suggestions = new ArrayList<>(array.size());
-      if (!StringUtils.isNullOrEmpty(t, true)) {
+      if (!StringUtils.isNullOrEmpty(constraint, true)) {
         for (int i = 0; i < array.size(); i++) {
           try {
             // Plain text: the popup renderer bolds the typed part without the HTML engine.

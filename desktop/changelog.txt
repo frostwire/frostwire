@@ -26,6 +26,8 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Songs and videos that have the same file name are all kept when you download them at the same time: each gets its own file, like "song (1).mp3". They could be mixed up, and one that failed or was canceled could delete the finished one
    - fix:Songs, videos and files with a long title in Japanese, Chinese, Thai, Hindi and other scripts are saved on Linux. The download ended in an error, because the name was too long for the system
    - fix:A web, video or SoundCloud download goes on by itself after the connection was lost or the server stopped answering for a moment. One pause of 10 seconds near the end of a large file could throw away all of it. If the server stays away, what you have is kept, and Resume continues from there
+   - fix:Search suggestions always belong to what you typed. Those for an earlier text could open or stay open, also after you cleared or left the search box
+   - fix:Drawing tables with many names needs less work. FrostWire asked the font for every letter of a name again each time it was drawn
    - fix:Titles and artists in Japanese, Russian and other scripts are written correctly into new MP3s from SoundCloud. Music players showed garbled letters
    - fix:SoundCloud MP3s now include the title and artist even when the cover can't be downloaded
    - fix:Songs downloaded from SoundCloud have their full length. Music players showed 10 seconds

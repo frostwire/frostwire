@@ -19,7 +19,6 @@
 package com.frostwire.gui;
 
 import com.frostwire.gui.theme.PlatformFonts;
-import com.frostwire.util.OSUtils;
 import com.frostwire.util.SafeText;
 import com.limegroup.gnutella.gui.PlainText;
 import java.awt.*;
@@ -48,25 +47,11 @@ public class LocaleLabel extends JLabel {
    */
   public void setText(LocaleString text) {
     Font f = getParent() != null ? getParent().getFont() : SAFE_FONT;
-    if (!canDisplaySafely(f, text.getValue())) {
+    if (!text.canDisplayWith(f)) {
       f = SAFE_FONT;
     }
     changeFont(f);
     setText(text.getValue());
-  }
-
-  private boolean canDisplaySafely(Font font, String text) {
-    if (text == null || text.isEmpty()) {
-      return true;
-    }
-    if (font == null) {
-      return false;
-    }
-    try {
-      return font.canDisplayUpTo(text) == -1;
-    } catch (Throwable t) {
-      return false;
-    }
   }
 
   @Override
@@ -84,9 +69,9 @@ public class LocaleLabel extends JLabel {
    * A string carrying its sanitized display form, for {@link LocaleLabel#setText(LocaleString)}.
    */
   public static class LocaleString {
-    private final String value;
     private final String displayValue;
-    private Boolean canDisplay;
+    private Font askedFont;
+    private boolean canDisplay;
 
     /**
      * Sanitizes {@code value} with {@code SafeText.sanitize}; {@link #toString()} returns the
@@ -95,29 +80,39 @@ public class LocaleLabel extends JLabel {
      * @param value raw text, may be a translation
      */
     public LocaleString(String value) {
-      this.value = value;
       this.displayValue = SafeText.sanitize(value);
-      this.canDisplay = OSUtils.isWindows() ? null : Boolean.TRUE;
     }
 
     String getValue() {
       return displayValue;
     }
 
-    boolean canDisplay() {
-      if (canDisplay == null) {
-        canDisplay = getDefaultFont().canDisplayUpTo(displayValue) == -1;
+    /**
+     * Whether {@code font} has every character. It remembers the answer for the last font: a table
+     * asks on every repaint, and the font's file may have to be read for it. EDT only.
+     */
+    boolean canDisplayWith(Font font) {
+      if (font == null) {
+        return displayValue == null || displayValue.isEmpty();
+      }
+      if (!font.equals(askedFont)) {
+        canDisplay = ask(font);
+        askedFont = font;
       }
       return canDisplay;
+    }
+
+    private boolean ask(Font font) {
+      try {
+        return displayValue == null || font.canDisplayUpTo(displayValue) == -1;
+      } catch (RuntimeException e) {
+        return false;
+      }
     }
 
     @Override
     public String toString() {
       return displayValue;
-    }
-
-    private Font getDefaultFont() {
-      return (Font) UIManager.getDefaults().get("defaultFont");
     }
   }
 }
