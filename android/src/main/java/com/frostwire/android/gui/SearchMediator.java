@@ -200,9 +200,9 @@ public final class SearchMediator {
 
   /**
    * Starts a search for downloadable media on a page URL: stops any running search and runs the
-   * Telluride courier performer plus the FrostClick performer for that URL. Must be called from a
-   * background thread (it crashes on the main thread); a blank URL is ignored, and so is a search
-   * that was cancelled or replaced by another one meanwhile.
+   * Telluride courier and, if enabled, FrostClick for that URL. Must be called from a background
+   * thread (it crashes on the main thread); a blank URL is ignored, and so is a search that was
+   * cancelled or replaced by another one meanwhile.
    *
    * @param pageUrl the web page link the user pasted
    * @param token the search, from {@link #beginSearch()}
@@ -219,7 +219,7 @@ public final class SearchMediator {
         AndroidSearchEngines.registry().telluride().getPerformer(token, pageUrl, false);
     manager.perform(lastTellurideCourier);
     manager.perform(
-        AndroidSearchEngines.byId(SearchEngineID.FROSTCLICK_ID).getPerformer(1, pageUrl));
+        AndroidSearchEngines.byId(SearchEngineID.FROSTCLICK_ID).getPerformerIfEnabled(1, pageUrl));
   }
 
   /** Cancels the current search: {@link #discardSearch()}, then {@link #stopEngines()}. */

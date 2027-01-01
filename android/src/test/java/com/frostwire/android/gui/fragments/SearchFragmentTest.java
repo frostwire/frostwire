@@ -8,6 +8,7 @@
 package com.frostwire.android.gui.fragments;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -38,6 +39,7 @@ import androidx.test.core.app.ApplicationProvider;
 import com.frostwire.android.R;
 import com.frostwire.android.core.ConfigurationManager;
 import com.frostwire.android.core.Constants;
+import com.frostwire.android.gui.AndroidSearchEngineAdapter;
 import com.frostwire.android.gui.AndroidSearchEngines;
 import com.frostwire.android.gui.SearchMediator;
 import com.frostwire.android.gui.transfers.TransferManager;
@@ -51,6 +53,7 @@ import com.frostwire.search.SearchListener;
 import com.frostwire.search.SearchResult;
 import com.frostwire.search.engines.SearchEngine;
 import com.frostwire.search.engines.SearchEngineID;
+import com.frostwire.search.engines.SearchEngines;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -234,6 +237,14 @@ public class SearchFragmentTest {
         fragment.getString(R.string.torrent_url_added), ShadowToast.getTextOfLatestToast());
     assertNull(fragment.getCurrentQuery());
     assertEquals("", input(fragment).getText());
+  }
+
+  /** Opening the video download dialog respects the FrostClick preference. */
+  @Test
+  public void videoDialogSkipsFrostClickWhenDisabled() {
+    SearchEngines registry = new SearchEngines(new AndroidSearchEngineAdapter());
+    assertFalse(registry.byId(SearchEngineID.FROSTCLICK_ID).isEnabled());
+    assertNull(SearchFragment.videoDialogPerformer(registry));
   }
 
   @Test

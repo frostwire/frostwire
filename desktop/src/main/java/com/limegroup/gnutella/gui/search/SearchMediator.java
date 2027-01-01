@@ -26,6 +26,7 @@ import com.frostwire.search.*;
 import com.frostwire.search.CompositeFileSearchResult;
 import com.frostwire.search.engines.SearchEngine;
 import com.frostwire.search.engines.SearchEngineID;
+import com.frostwire.search.engines.SearchEngines;
 import com.frostwire.search.soundcloud.SoundcloudSearchResult;
 import com.frostwire.search.telluride.TellurideSearchResult;
 import com.frostwire.search.torrent.TorrentSearchResult;
@@ -41,6 +42,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Consumer;
 import javax.swing.*;
 import org.apache.commons.io.FilenameUtils;
 import org.limewire.util.I18NConvert;
@@ -525,24 +527,26 @@ public final class SearchMediator {
         manager.stop();
       }
 
-      if (query.startsWith("http") && !query.endsWith(".torrent")) {
-        manager.perform(
-            DesktopSearchEngines.byId(SearchEngineID.FROSTCLICK_ID).getPerformer(token, query));
-        boolean isPlaylist = isYouTubePlaylistUrl(query);
-        manager.perform(
-            DesktopSearchEngines.byId(SearchEngineID.TELLURIDE_ID)
-                .getPerformer(token, query, isPlaylist));
-        return;
-      }
-
-      for (SearchEngine se : DesktopSearchEngines.registry().enabled()) {
-        ISearchPerformer p = se.getPerformer(token, query);
-        if (p != null) {
-          manager.perform(p);
-        }
-      }
+      startPerformers(token, query, DesktopSearchEngines.registry(), manager::perform);
     } catch (Throwable t) {
       LOG.error("Unable to start search performers for token " + token, t);
+    }
+  }
+
+  static void startPerformers(
+      long token, String query, SearchEngines engines, Consumer<ISearchPerformer> perform) {
+    if (query.startsWith("http") && !query.endsWith(".torrent")) {
+      perform.accept(
+          engines.byId(SearchEngineID.FROSTCLICK_ID).getPerformerIfEnabled(token, query));
+      perform.accept(engines.telluride().getPerformer(token, query, isYouTubePlaylistUrl(query)));
+      return;
+    }
+
+    for (SearchEngine se : engines.enabled()) {
+      ISearchPerformer p = se.getPerformer(token, query);
+      if (p != null) {
+        perform.accept(p);
+      }
     }
   }
 

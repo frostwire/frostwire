@@ -79,6 +79,11 @@ public final class SearchEngine {
     return ready.getAsBoolean();
   }
 
+  /** Returns a performer only when the engine is enabled and ready, otherwise null. */
+  public ISearchPerformer getPerformerIfEnabled(long token, String keywords) {
+    return isEnabled() ? getPerformer(token, keywords) : null;
+  }
+
   /** The performer for a search, or null when the engine isn't ready. */
   public ISearchPerformer getPerformer(long token, String keywords) {
     return getPerformer(token, keywords, false);

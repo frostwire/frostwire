@@ -217,12 +217,21 @@ public class SearchMediatorTest {
           .when(() -> AndroidSearchEngines.byId(SearchEngineID.FROSTCLICK_ID))
           .thenReturn(frostclickEngine);
       when(frostclickEngine.getPerformer(1, "https://video.invalid/watch")).thenReturn(frostclick);
+      when(frostclickEngine.getPerformerIfEnabled(1, "https://video.invalid/watch"))
+          .thenCallRealMethod();
+      when(frostclickEngine.isEnabled()).thenReturn(true);
       mediator.performTellurideSearch("", mediator.beginSearch());
       verify(manager, never()).perform(courier);
       mediator.performTellurideSearch("https://video.invalid/watch", mediator.beginSearch());
       verify(manager).perform(courier);
       verify(manager).perform(frostclick);
       assertFalse(mediator.isSearchFinished());
+
+      // Turning FrostClick off leaves only the courier for the same link.
+      when(frostclickEngine.isEnabled()).thenReturn(false);
+      mediator.performTellurideSearch("https://video.invalid/watch", mediator.beginSearch());
+      verify(manager, times(2)).perform(courier);
+      verify(manager, times(1)).perform(frostclick);
 
       // cancelling stops the manager and the courier
       mediator.cancelSearch();

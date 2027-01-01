@@ -81,11 +81,13 @@ import com.frostwire.frostclick.Slide;
 import com.frostwire.frostclick.SlideList;
 import com.frostwire.frostclick.TorrentPromotionSearchResult;
 import com.frostwire.search.FileSearchResult;
+import com.frostwire.search.ISearchPerformer;
 import com.frostwire.search.SearchError;
 import com.frostwire.search.SearchListener;
 import com.frostwire.search.SearchManager;
 import com.frostwire.search.SearchResult;
 import com.frostwire.search.engines.SearchEngineID;
+import com.frostwire.search.engines.SearchEngines;
 import com.frostwire.search.telluride.TellurideSearchResult;
 import com.frostwire.search.torrent.AbstractTorrentSearchResult;
 import com.frostwire.util.HttpClientFactory;
@@ -757,6 +759,12 @@ public class SearchFragment extends AbstractFragment
     }
   }
 
+  static ISearchPerformer videoDialogPerformer(SearchEngines engines) {
+    return engines
+        .byId(SearchEngineID.FROSTCLICK_ID)
+        .getPerformerIfEnabled(1, "https://plus.youtube.com");
+  }
+
   private void startTellurideDownloadDialog(final SearchResult sr, final String toastMessage) {
     // Only proceed if this is a YouTube result
     if (!SearchResultUtils.isYouTubeSearchResult(sr)) {
@@ -814,11 +822,8 @@ public class SearchFragment extends AbstractFragment
                     LOG.warn("Cannot show dialog, FragmentManager state already saved.");
                   }
                 }
-                // Perform additional actions after dialog setup
                 SearchManager.getInstance()
-                    .perform(
-                        AndroidSearchEngines.byId(SearchEngineID.FROSTCLICK_ID)
-                            .getPerformer(1, "https://plus.youtube.com"));
+                    .perform(videoDialogPerformer(AndroidSearchEngines.registry()));
               });
         });
   }

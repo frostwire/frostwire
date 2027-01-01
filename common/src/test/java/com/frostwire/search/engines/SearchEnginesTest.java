@@ -100,6 +100,16 @@ class SearchEnginesTest {
   }
 
   @Test
+  void frostClickFollowsTheSettingForEachLink() {
+    SearchEngine engine = new SearchEngines(new FakeAdapter()).byId(SearchEngineID.FROSTCLICK_ID);
+    String link = "https://video.invalid/watch";
+    engine.setEnabled(false);
+    assertNull(engine.getPerformerIfEnabled(1, link));
+    engine.setEnabled(true);
+    assertNotNull(engine.getPerformerIfEnabled(1, link));
+  }
+
+  @Test
   void bitsearchSearchesTheDomainTheProbeFound() {
     SearchEngines engines = new SearchEngines(new FakeAdapter());
     SearchEngine bitsearch = engines.byId(SearchEngineID.BITSEARCH_ID);
