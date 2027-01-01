@@ -706,6 +706,23 @@ class IncomingSearchRequestHandlerTest {
   }
 
   @Test
+  void forwardedMissStaysSilentEvenAtTheLastHop() throws Exception {
+    KeyPair requester = generateEd25519KeyPair();
+    byte[] relay = rawPub(generateEd25519KeyPair());
+    IdentityKeys holder = PowTestIdentities.next();
+    InMemoryLocalIndex index = new InMemoryLocalIndex();
+    CapturingTransport transport = new CapturingTransport();
+    IncomingSearchRequestHandler handler =
+        new IncomingSearchRequestHandler(
+            transport, new RelaySearchService(index, holder), null, holder, index);
+    RemoteSearchRequest forwarded =
+        signedRequest(requester, "ubuntu", 25, 2, new byte[][] {rawPub(requester)})
+            .withNextHop(relay, 1);
+    handler.onPayload(relay, SearchPayloadCodec.encodeRequest(forwarded), 0);
+    assertTrue(transport.sent.isEmpty());
+  }
+
+  @Test
   void rejectedAndRepeatedSearchesNeverForward() throws Exception {
     IdentityKeys holder = PowTestIdentities.next();
     KeyPair requester = generateEd25519KeyPair();
@@ -723,7 +740,8 @@ class IncomingSearchRequestHandlerTest {
     assertTrue(transport.sent.isEmpty(), "failed verification cannot send or forward");
     assertEquals(0, service.rateLimiter().bucketCount());
     handler.onPayload(rawPub(requester), SearchPayloadCodec.encodeRequest(valid), 0);
-    assertEquals(2, transport.sent.size());
+    assertEquals(1, transport.sent.size(), "a multi-hop miss should only forward");
+    assertEquals(1, extractForwardedRequests(transport).size());
     transport.sent.clear();
     handler.onPayload(rawPub(requester), SearchPayloadCodec.encodeRequest(valid), 0);
     assertTrue(transport.sent.isEmpty(), "duplicate graph arrival cannot repeat work");

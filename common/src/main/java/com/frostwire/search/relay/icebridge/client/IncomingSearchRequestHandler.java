@@ -708,21 +708,12 @@ public final class IncomingSearchRequestHandler
       if (response.isEmpty()) {
         return;
       }
-      if (response.isPresent()) {
-        RemoteSearchResponse r = response.get();
-        // Pure FORWARDER / EmptyLocalIndex: never send 0-row finals. An empty
-        // final from the hub completes DistributedSearchPerformer's latch for
-        // that peer and discards the later signed answer from index holders
-        // (3-node topology: Android → EC2 → desktop). Still forward below.
-        boolean pureForwarder = localIndex instanceof EmptyLocalIndex;
-        if (!pureForwarder || !r.rows().isEmpty()) {
-          sendSearchResponse(request.requesterPub(), r);
-        } else {
-          LOG.debug(
-              "Suppressing empty search response from pure forwarder keywords=\""
-                  + request.keywords()
-                  + "\"");
-        }
+      RemoteSearchResponse r = response.get();
+      // "Nothing found" only helps a requester that asked us directly with TTL 1: it stops waiting
+      // for us. Everywhere else it is ignored and costs every relay on the way.
+      boolean askedDirectly = request.ttl() == 1 && isOnlyOnItsOwnPath(request);
+      if (!r.rows().isEmpty() || (askedDirectly && !(localIndex instanceof EmptyLocalIndex))) {
+        sendSearchResponse(request.requesterPub(), r);
       }
     } catch (Throwable t) {
       LOG.debug("IncomingSearchRequestHandler failed to process request", t);
@@ -740,6 +731,17 @@ public final class IncomingSearchRequestHandler
         LOG.debug("IncomingSearchRequestHandler forwarding failed", t);
       }
     }
+  }
+
+  /** True when no other node has passed the request on. Its path starts with the requester. */
+  private static boolean isOnlyOnItsOwnPath(RemoteSearchRequest request) {
+    byte[] requester = request.requesterPub();
+    for (byte[] hop : request.path()) {
+      if (!Arrays.equals(hop, requester)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Pack rows in order, allowing a single oversized row through for direct sessions. */

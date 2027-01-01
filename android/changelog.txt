@@ -4,6 +4,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:When FrostClick is off, pasting a link or opening the video download dialog no longer contacts FrostClick
   - fix:Distributed search now finds shared torrents on more phones when the search words are separated, like "ubuntu iso" in "ubuntu-24.04-desktop.iso"
   - fix:Distributed search finds more of what people behind a relay share. When they had several matches, often four or more, their whole answer could be too large for the relay and was lost. It takes effect as those people update
+  - fix:FrostWire no longer answers other people's searches just to say it found nothing, unless they asked it directly. That saves data, processor time and battery for everyone in the distributed search
   - fix:There's less repeated background traffic between FrostWire computers, and one that goes offline is less likely to hold up messages to the others
   - fix:FrostWire uses much less processor time and memory when you share many torrents. Every 30 seconds it used to look through all of them repeatedly to announce just a few (#1726)
   - fix:Transfers are no longer stopped after about six hours in the background. That happened since 3.2.5 on Android 15 and later, and on some phones the app then closed with a crash (#1702)
