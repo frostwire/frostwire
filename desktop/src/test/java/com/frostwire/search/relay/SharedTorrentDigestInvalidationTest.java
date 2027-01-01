@@ -125,11 +125,10 @@ class SharedTorrentDigestInvalidationTest {
                 request.requesterPub(),
                 SearchPayloadCodec.encodeRequest(request),
                 MeshProtocolId.SEARCH);
-            assertEquals(
-                2, relayTransport.sent.size(), "relay local reply plus one holder forward");
-            assertArrayEquals(holder, relayTransport.targets.get(1));
+            assertEquals(1, relayTransport.sent.size(), "a relay without matches only forwards");
+            assertArrayEquals(holder, relayTransport.targets.get(0));
             RemoteSearchRequest forwarded =
-                SearchPayloadCodec.decodeRequest(relayTransport.sent.get(1));
+                SearchPayloadCodec.decodeRequest(relayTransport.sent.get(0));
             assertNotNull(forwarded);
             assertArrayEquals(request.signature(), forwarded.signature());
             assertEquals(1, desktopTransport.sent.size());
