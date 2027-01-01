@@ -580,11 +580,13 @@ would wrap past $2^{32}-1$ to 0, the association must be re-established.
   or old packet it resends a \code{DATA\_ACK}. The protocol is effectively go-back-N.
 \item \textbf{Acknowledgement.} After the application accepts a packet, the receiver
   advances its counter and sends \code{DATA\_ACK} (sequence 0, empty body, ack-through =
-  received-through). Data packets also carry ack-through. An ACK means the next hop has taken
-  ownership of the payload under its bounded queues. It does not mean the remote application
-  processed it.
+  received-through). Data packets also carry ack-through. An ACK means the sender may move on.
+  It does not mean the remote application processed the payload, and a forwarder may have dropped
+  a relay frame that had nowhere to go (Section~\ref{sec:relayframe}).
 \item \textbf{Backpressure.} If the application queue refuses a payload, the packet is not
-  acknowledged, and the sender retransmits it later.
+  acknowledged, and the sender retransmits it later. Since packets are accepted in order,
+  everything behind it waits too, whatever its target, and after 5 retries the association ends.
+  Refuse only what can succeed a moment later.
 \item \textbf{Window.} At most 32 unacknowledged sequenced packets are in flight per
   association (\code{SEND\_WINDOW}).
 \item \textbf{Retransmission.} A timer runs every 500~ms. A packet is resent when
@@ -707,6 +709,11 @@ Relay frames are never fragmented, so a relayed payload is at most 959 bytes inc
   A relay frame is at least 66 bytes, and a receiver rejects a TTL above 6.
 \item Otherwise, if TTL $> 0$, it forwards a new frame with the TTL reduced by 1 to its own forwarders,
   excluding the hop it came from. The new frame carries the forwarder's own key as source.
+\item A frame that cannot be passed on is acknowledged and dropped: the target is unknown and the
+  TTL is used up or no forwarder took it, or the target has no authenticated association and its
+  queue is full. A frame for a connected target whose own queue is full is not acknowledged: that
+  target makes room as it acknowledges. Desktop up to 7.2.3 and Android up to 3.3.2 acknowledge
+  neither, so their senders repeat such frames and lose the association.
 \end{enumerate}
 The recipient's application sees the \emph{last hop's} key as the transport source of a
 relayed message. The original sender's identity is carried and verified only inside the
@@ -1130,9 +1137,12 @@ tokenizer and bm25 ranking. The search has two phases: torrent-name matches firs
 \code{mf}. The query is lower-cased with \code{Locale.ROOT}, characters
 other than letters and digits become spaces, and tokens are quoted and joined with AND.
 Results are filtered by the share-visibility policy (Section~\ref{sec:seeding}). A node
-with a local index answers even when it has no matches, with a signed empty final response.
-A pure forwarder (no index) never sends an empty response, because an empty final would end
-the requester's wait for that peer before the holders behind it answer. If any row loses
+without matches stays silent, with one exception: if the request has $\mathit{ttl} = 1$ and no
+key but the requester's in its path, a node with a local index sends a signed empty final
+response, which ends the requester's wait for that peer. Everywhere else an empty response is of
+no use and costs every hop on the way. Desktop up to 7.2.3 and Android up to 3.3.2 send one for
+every request they cannot match, so a dedicated relay should acknowledge and drop empty
+single-frame responses addressed to others. If any row loses
 visibility while the answer is built, a single-frame answer is not sent at all; a streamed
 answer stops there, so the chunks already sent stay sent and the final chunk never follows.
 
