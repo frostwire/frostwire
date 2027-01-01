@@ -201,6 +201,21 @@ public class PreferencesTest {
   }
 
   @Test
+  public void theSeekBarDialogShowsItsTitleOnce() {
+    Dialog dialog = showSeekBarDialog(MAX_DOWNLOAD_SPEED);
+    CustomSeekBarPreference preference = pref(MAX_DOWNLOAD_SPEED);
+    String title = preference.getDialogTitle().toString();
+
+    ArrayList<View> titles = new ArrayList<>();
+    dialog.getWindow().getDecorView().findViewsWithText(titles, title, View.FIND_VIEWS_WITH_TEXT);
+
+    assertEquals(1, titles.size());
+    assertEquals(
+        View.GONE,
+        dialog.findViewById(R.id.dialog_preference_seekbar_with_checkbox_title).getVisibility());
+  }
+
+  @Test
   public void theSeekBarDialogStartsFromTheStoredValue() {
     config.setLong(MAX_DOWNLOADS, 7);
     Dialog dialog = showSeekBarDialog(MAX_DOWNLOADS);

@@ -17,6 +17,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:A new download shows at the top of Transfers as soon as it starts. The list kept it out of sight above the first row
   - fix:A song from SoundCloud no longer appears twice in Transfers, as finished and as seeding
   - fix:A song played right after its download shows its file name on the lock screen and in the player, which showed no title
+  - fix:The windows that set speed and connection limits show their title once
   - fix:Titles and artists in Japanese, Russian and other scripts are written correctly into new MP3s from SoundCloud. Music players showed garbled letters
   - fix:SoundCloud MP3s up to 20 MB now include the title and artist even when the cover can't be downloaded
   - fix:Songs downloaded from SoundCloud have their full length. Music players showed 10 seconds, and the player could get stuck when it repeated one, until you closed the app. Songs you already have play correctly too
