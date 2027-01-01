@@ -2,6 +2,7 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - update:Telluride 56, the engine that finds the videos behind links: slow downloads no longer fail every minute, media links without a file extension work, and web pages can't save files outside your folder
   - fix:Chat links in About and Settings now open over HTTPS
   - fix:When FrostClick is off, pasting a link or opening the video download dialog no longer contacts FrostClick
+  - fix:Torrents shared from some older phones, seen on Android 8, can be found with Distributed search. The app took a missing search feature of Android for a working one, so nothing it shared could be found
   - fix:Distributed search now finds shared torrents on more phones when the search words are separated, like "ubuntu iso" in "ubuntu-24.04-desktop.iso"
   - fix:Distributed search finds more of what people behind a relay share. When they had several matches, often four or more, their whole answer could be too large for the relay and was lost. It takes effect as those people update
   - fix:FrostWire no longer answers other people's searches just to say it found nothing, unless they asked it directly. That saves data, processor time and battery for everyone in the distributed search

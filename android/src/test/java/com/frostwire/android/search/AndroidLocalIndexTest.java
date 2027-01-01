@@ -694,6 +694,34 @@ public class AndroidLocalIndexTest {
     assertTrue(names.contains("Small Pack"));
   }
 
+  /**
+   * On Android 8 the failed CREATE VIRTUAL TABLE leaves the table's name in the schema. The index
+   * took that for a working FTS5, so nothing could be shared or found.
+   */
+  @Test
+  public void anFts5TableThatOnlyHasANameIsNotUsed() {
+    index.close();
+    Context ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+    try (SQLiteDatabase db = ctx.openOrCreateDatabase(DB_NAME, Context.MODE_PRIVATE, null)) {
+      db.execSQL("PRAGMA writable_schema = ON");
+      db.execSQL(
+          "INSERT INTO sqlite_master (type, name, tbl_name, rootpage, sql) VALUES ('table',"
+              + " 'shared_torrents_fts', 'shared_torrents_fts', 0,"
+              + " 'CREATE VIRTUAL TABLE shared_torrents_fts USING fts5(name)')");
+      // What the version before this fix added to it.
+      db.execSQL(
+          "CREATE TRIGGER shared_torrents_ai AFTER INSERT ON shared_torrents BEGIN"
+              + " INSERT INTO shared_torrents_fts(rowid, name) VALUES (new.rowid, new.name); END");
+    }
+    index = AndroidLocalIndex.open(ctx, DB_NAME);
+
+    index.upsert(makeTorrentWithFiles("a", "Ubuntu", 1, fileList("manual.pdf")));
+
+    assertEquals("Ubuntu", index.search("ubuntu", 5).get(0).name());
+    assertEquals("manual.pdf", index.search("manual", 5).get(0).matchedFile());
+    assertFalse(index.hasTrigger("shared_torrents_ai"));
+  }
+
   @Test
   public void triggers_existAfterOpen() {
     // Under Robolectric FTS5 is unavailable so no trigger exists; on a

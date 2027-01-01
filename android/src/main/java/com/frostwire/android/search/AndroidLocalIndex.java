@@ -23,6 +23,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.SQLException;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
 import android.database.sqlite.SQLiteOpenHelper;
 import com.frostwire.search.relay.FilesJson;
 import com.frostwire.search.relay.LocalIndex;
@@ -220,7 +221,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     this.fts5Available = checkFts5Available();
     synchronized (db) {
       db.execSQL(CREATE_INDEX_RECENT_SQL);
-      repairMissingTriggers();
+      repairTriggers();
       repairOrphanFileRows();
     }
   }
@@ -676,11 +677,16 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     }
   }
 
+  /**
+   * Whether the full-text table works. Its name in the schema says nothing: without FTS5, Android
+   * 8's SQLite keeps the name of the table it could not create.
+   */
   private boolean checkFts5Available() {
-    try (Cursor c =
-        db.rawQuery(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name=?", new String[] {FTS})) {
-      return c.moveToFirst();
+    try (Cursor c = db.rawQuery("SELECT rowid FROM " + FTS + " LIMIT 1", null)) {
+      c.moveToFirst(); // runs the query
+      return true;
+    } catch (SQLiteException e) {
+      return false;
     }
   }
 
@@ -834,16 +840,23 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
   /**
    * Recreate any missing FTS triggers. Databases created while {@code onCreate()} passed three
    * CREATE TRIGGER statements in a single {@code execSQL()} call only installed the first trigger
-   * (Android's {@code execSQL} executes a single statement). Caller must hold {@code synchronized
-   * (db)}.
+   * (Android's {@code execSQL} executes a single statement). Without FTS5, drop the triggers that
+   * older versions added: they make every write fail. Caller must hold {@code synchronized (db)}.
    */
-  private void repairMissingTriggers() {
+  private void repairTriggers() {
     if (!fts5Available) {
+      dropTriggers(db);
       return;
     }
     createTriggerIfMissing(TABLE + "_ai", CREATE_TRIGGER_AI_SQL);
     createTriggerIfMissing(TABLE + "_ad", CREATE_TRIGGER_AD_SQL);
     createTriggerIfMissing(TABLE + "_au", CREATE_TRIGGER_AU_SQL);
+  }
+
+  private static void dropTriggers(SQLiteDatabase db) {
+    db.execSQL("DROP TRIGGER IF EXISTS " + TABLE + "_ai");
+    db.execSQL("DROP TRIGGER IF EXISTS " + TABLE + "_ad");
+    db.execSQL("DROP TRIGGER IF EXISTS " + TABLE + "_au");
   }
 
   private void createTriggerIfMissing(String triggerName, String createSql) {
@@ -955,9 +968,7 @@ public final class AndroidLocalIndex implements LocalIndex, AutoCloseable {
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
       db.execSQL("DROP TABLE IF EXISTS " + FILES_FTS);
       db.execSQL("DROP TABLE IF EXISTS " + FILES_TABLE);
-      db.execSQL("DROP TRIGGER IF EXISTS " + TABLE + "_ai");
-      db.execSQL("DROP TRIGGER IF EXISTS " + TABLE + "_ad");
-      db.execSQL("DROP TRIGGER IF EXISTS " + TABLE + "_au");
+      dropTriggers(db);
       db.execSQL("DROP TABLE IF EXISTS " + FTS);
       db.execSQL("DROP TABLE IF EXISTS " + TABLE);
       db.execSQL("DROP TABLE IF EXISTS schema_meta");
