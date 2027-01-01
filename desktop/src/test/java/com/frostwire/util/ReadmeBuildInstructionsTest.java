@@ -49,7 +49,7 @@ class ReadmeBuildInstructionsTest {
         only(build, "version = release\\((\\d+)\\)") + "." + only(build, "minorApiLevel = (\\d+)"),
         only(ANDROID, "SDK of API ([\\d.]+\\d)"));
     assertEquals(
-        only("android/telluride-native.gradle", "tellurideNdkVersion = \"([\\d.]+)\""),
+        only("android/rust-native.gradle", "rustNdkVersion = \"([\\d.]+)\""),
         only(ANDROID, "NDK (\\d[\\d.]*\\d)"));
   }
 

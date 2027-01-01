@@ -474,8 +474,8 @@ afterEvaluate {
     }
 }
 
-// libtelluride_jni.so (Telluride, FrostWire's Rust media extractor): see telluride-native.gradle
-apply from: 'telluride-native.gradle'
+// The Rust libraries: Telluride, which finds media, and IceBridge, the relay of distributed search
+apply from: 'rust-native.gradle'
 
 // MethodHandles.findStatic is not a direct call: a successful R8 build can still
 // remove Netty's Android fence fallback and break its allocator at runtime.

@@ -683,6 +683,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">Dátový port siete (UDP). Predvolený 0: automatický port pre každú reláciu. Ťuknutím zmeníte.</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">Používať nový prenosový uzol (Rust)</string>
+    <string name="icebridge_use_rust_relay_summary">Ak sa nespustí, FrostWire sa vráti k pôvodnému uzlu.</string>
     <string name="distributed_icebridge_role_both_label">BOTH — Vyhľadávať a pomáhať ostatným s prenosom</string>
     <string name="distributed_icebridge_role_forwarder_label">FORWARDER — Iba prenos (bez lokálnych odpovedí na vyhľadávanie)</string>
     <string name="distributed_icebridge_role_client_label">CLIENT — Iba vyhľadávanie (nepôsobiť ako verejné relé)</string>

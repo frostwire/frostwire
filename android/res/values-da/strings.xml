@@ -683,6 +683,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">Netværksdataport (UDP). Standard 0: automatisk port for hver session. Tryk for at ændre.</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">Brug det nye relæ (Rust)</string>
+    <string name="icebridge_use_rust_relay_summary">Hvis det ikke starter, skifter FrostWire tilbage til det gamle.</string>
     <string name="distributed_icebridge_role_both_label">BOTH — Søg og hjælp med at videresende for andre</string>
     <string name="distributed_icebridge_role_forwarder_label">FORWARDER — Kun relay (ingen lokale søgesvar)</string>
     <string name="distributed_icebridge_role_client_label">CLIENT — Kun søgning (fungér ikke som offentlig relay)</string>

@@ -683,6 +683,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">Cổng dữ liệu mesh (UDP). Mặc định 0: cổng tự động cho mỗi phiên. Nhấn để thay đổi.</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">Dùng bộ chuyển tiếp mới (Rust)</string>
+    <string name="icebridge_use_rust_relay_summary">Nếu bộ chuyển tiếp mới không khởi động được, FrostWire sẽ dùng lại bộ cũ.</string>
     <string name="distributed_icebridge_role_both_label">BOTH — Tìm kiếm và giúp chuyển tiếp cho người khác</string>
     <string name="distributed_icebridge_role_forwarder_label">FORWARDER — Chỉ chuyển tiếp (không có phản hồi tìm kiếm cục bộ)</string>
     <string name="distributed_icebridge_role_client_label">CLIENT — Chỉ tìm kiếm (không làm relay công khai)</string>

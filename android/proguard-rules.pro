@@ -17,7 +17,8 @@
 
 # jlibtorrent: its keep rules ship in the jlibtorrent-android AAR (proguard.txt)
 
-# Telluride: libtelluride_jni.so binds to these native method names
+# JNI libraries bind to these class and method names
+-keep class com.frostwire.android.core.IceBridgeNative { *; }
 -keep class com.frostwire.android.core.TellurideNative { *; }
 
 # coil3 - PlatformContext is not needed at runtime

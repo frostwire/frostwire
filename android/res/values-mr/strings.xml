@@ -683,6 +683,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">मेश डेटा पोर्ट (UDP). डीफॉल्ट 0: प्रत्येक सत्रासाठी स्वयंचलित पोर्ट. बदलण्यासाठी टॅप करा.</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">नवीन रिले वापरा (Rust)</string>
+    <string name="icebridge_use_rust_relay_summary">नवीन रिले सुरू न झाल्यास FrostWire पुन्हा जुने रिले वापरते.</string>
     <string name="distributed_icebridge_role_both_label">BOTH — शोधा आणि इतरांसाठी रिले करण्यास मदत करा</string>
     <string name="distributed_icebridge_role_forwarder_label">FORWARDER — फक्त रिले (स्थानिक शोध उत्तरे नाहीत)</string>
     <string name="distributed_icebridge_role_client_label">CLIENT — फक्त शोध (सार्वजनिक रिले म्हणून काम करू नका)</string>

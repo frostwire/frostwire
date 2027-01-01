@@ -50,6 +50,7 @@ import com.frostwire.android.gui.NetworkManager;
 import com.frostwire.android.gui.fragments.FragmentTestHost;
 import com.frostwire.android.gui.services.EngineForegroundService;
 import com.frostwire.android.search.AndroidRelayStack;
+import com.frostwire.android.search.LocalRelay;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.platform.Platform;
 import com.frostwire.platform.Platforms;
@@ -59,7 +60,6 @@ import com.frostwire.search.relay.IdentityLifecycle;
 import com.frostwire.search.relay.PeerDirectory;
 import com.frostwire.search.relay.RelaySearchWiring;
 import com.frostwire.search.relay.icebridge.IceBridgeHostCache;
-import com.frostwire.search.relay.icebridge.IceBridgeServer;
 import com.frostwire.search.relay.icebridge.client.IceBridgeClient;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -643,7 +643,7 @@ public class DistributedSearchPreferenceFragmentTest {
   public void aRunningStackShowsItsPortsAndRole() {
     service = mock(EngineForegroundService.class);
     AndroidRelayStack stack = mock(AndroidRelayStack.class);
-    IceBridgeServer server = mock(IceBridgeServer.class);
+    LocalRelay server = mock(LocalRelay.class);
     when(server.rudpPort()).thenReturn(7001);
     when(server.controlPort()).thenReturn(7002);
     when(stack.server()).thenReturn(server);
@@ -667,6 +667,10 @@ public class DistributedSearchPreferenceFragmentTest {
     DistributedSearchPreferenceFragment fragment = launch();
     EditTextPreference rudp = fragment.findPreference(Constants.PREF_KEY_ICEBRIDGE_RUDP_PORT);
     ListPreference role = fragment.findPreference(Constants.PREF_KEY_ICEBRIDGE_ROLE);
+
+    SwitchPreference rust = fragment.findPreference(Constants.PREF_KEY_ICEBRIDGE_USE_RUST_RELAY);
+    assertFalse(rust.isChecked());
+    assertEquals(fragment.getString(R.string.icebridge_use_rust_relay_title), rust.getTitle());
 
     assertFalse(PreferenceTestSupport.change(rudp, "99999"));
     assertFalse(PreferenceTestSupport.change(rudp, "abc"));

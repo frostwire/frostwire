@@ -683,6 +683,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">Maasdatapoort (UDP). Verstek 0: outomatiese poort elke sessie. Tik om te verander.</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">Gebruik die nuwe herleier (Rust)</string>
+    <string name="icebridge_use_rust_relay_summary">As dit nie begin nie, gebruik FrostWire weer die vorige een.</string>
     <string name="distributed_icebridge_role_both_label">BEIDE — Soek en help ander relay</string>
     <string name="distributed_icebridge_role_forwarder_label">VOORTSTUURDER — Relay net (geen plaaslike soekantwoorde nie)</string>
     <string name="distributed_icebridge_role_client_label">KLIËNT — Soek net (tree nie as \'n openbare relay op nie)</string>

@@ -683,6 +683,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">Port data mesh (UDP). Default 0: port otomatis setiap sesi. Ketuk untuk mengubah.</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">Gunakan relai baru (Rust)</string>
+    <string name="icebridge_use_rust_relay_summary">Jika relai baru gagal dijalankan, FrostWire kembali menggunakan relai lama.</string>
     <string name="distributed_icebridge_role_both_label">BOTH — Cari dan bantu merelay untuk yang lain</string>
     <string name="distributed_icebridge_role_forwarder_label">FORWARDER — Hanya relay (tanpa jawaban pencarian lokal)</string>
     <string name="distributed_icebridge_role_client_label">CLIENT — Hanya cari (jangan bertindak sebagai relay publik)</string>

@@ -32,7 +32,6 @@ import com.frostwire.search.relay.PeerDiscoveryScheduler;
 import com.frostwire.search.relay.PeerKarmaCache;
 import com.frostwire.search.relay.RelaySearchService;
 import com.frostwire.search.relay.icebridge.IceBridgeConfig;
-import com.frostwire.search.relay.icebridge.IceBridgeServer;
 import com.frostwire.search.relay.icebridge.client.IceBridgeClient;
 import com.frostwire.search.relay.icebridge.client.IceBridgeSearchTransport;
 import com.frostwire.search.relay.icebridge.client.IncomingSearchRequestHandler;
@@ -316,7 +315,7 @@ public class AndroidRelayStackHelpersTest {
     final AtomicBoolean active = new AtomicBoolean(true);
     AndroidLocalIndex localIndex = mock(AndroidLocalIndex.class);
     IdentityKeys identity = mock(IdentityKeys.class);
-    IceBridgeServer server = mock(IceBridgeServer.class);
+    LocalRelay server = mock(LocalRelay.class);
     IceBridgeClient client = mock(IceBridgeClient.class);
     IceBridgeSearchTransport transport = mock(IceBridgeSearchTransport.class);
     RelaySearchService searchService = mock(RelaySearchService.class);

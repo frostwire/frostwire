@@ -125,16 +125,7 @@ public class AndroidRelayStackStartupTest {
   /** A home directory holding a saved identity, so startup does not spend seconds mining one. */
   private File homeWithIdentity(String name) throws Exception {
     File home = temp.newFolder(name);
-    java.security.KeyPair kp =
-        java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
-    byte[] enc = kp.getPrivate().getEncoded();
-    byte[] pubEnc = kp.getPublic().getEncoded();
-    com.frostwire.search.relay.IdentityKeys keys =
-        TestIdentityKeys.fromSeedWithoutNative(
-            java.util.Arrays.copyOfRange(enc, enc.length - 32, enc.length),
-            java.util.Arrays.copyOfRange(pubEnc, pubEnc.length - 32, pubEnc.length));
-    com.frostwire.search.relay.IdentityKeys.save(
-        keys, new File(home, com.frostwire.search.relay.RelayConstants.IDENTITY_FILE));
+    TestIdentityKeys.save(new File(home, com.frostwire.search.relay.RelayConstants.IDENTITY_FILE));
     return home;
   }
 

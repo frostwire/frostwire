@@ -45,6 +45,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowNotificationManager;
+import org.robolectric.util.ReflectionHelpers;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
@@ -264,6 +265,32 @@ public class EngineForegroundServiceLifecycleTest {
     listener.onPreferenceChanged(Constants.PREF_KEY_ICEBRIDGE_ENABLED);
     listener.onPreferenceChanged("some.other.key");
     verify(engine, never()).shutdown();
+
+    start(new Intent());
+    relay.when(AndroidRelayStack::isParticipationEnabled).thenReturn(true);
+    service.ensureRelayStack(false, null);
+    engineWork.clear();
+    listener.onPreferenceChanged(Constants.PREF_KEY_ICEBRIDGE_USE_RUST_RELAY);
+    assertFalse("the new preference replaces an in-flight start", engineWork.isEmpty());
+  }
+
+  @Test
+  public void changingTheLocalRelayImplementationLeavesARemoteStackRunning() {
+    start(new Intent());
+    relay.when(AndroidRelayStack::isParticipationEnabled).thenReturn(true);
+    AndroidRelayStack remote = mock(AndroidRelayStack.class);
+    when(remote.server()).thenReturn(null);
+    ReflectionHelpers.setField(service, "relayStack", remote);
+    ArgumentCaptor<ConfigurationRepository.OnPreferenceChangeListener> captor =
+        ArgumentCaptor.forClass(ConfigurationRepository.OnPreferenceChangeListener.class);
+    verify(config).registerOnPreferenceChange(captor.capture());
+    engineWork.clear();
+
+    captor.getValue().onPreferenceChanged(Constants.PREF_KEY_ICEBRIDGE_USE_RUST_RELAY);
+
+    assertSame(remote, service.getRelayStack());
+    verify(remote, never()).deactivate();
+    assertTrue(engineWork.isEmpty());
   }
 
   @Test

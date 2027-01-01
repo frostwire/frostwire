@@ -686,6 +686,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">Port danych sieci (UDP). Domyślnie 0: automatyczny port dla każdej sesji. Dotknij, aby zmienić.</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">Użyj nowego przekaźnika (Rust)</string>
+    <string name="icebridge_use_rust_relay_summary">Jeśli się nie uruchomi, FrostWire wróci do poprzedniego przekaźnika.</string>
     <string name="distributed_icebridge_role_both_label">BOTH — Wyszukuj i pomagaj innym w przekazywaniu</string>
     <string name="distributed_icebridge_role_forwarder_label">FORWARDER — Tylko przekazywanie (bez lokalnych odpowiedzi na wyszukiwania)</string>
     <string name="distributed_icebridge_role_client_label">CLIENT — Tylko wyszukiwanie (nie działaj jako publiczny przekaźnik)</string>

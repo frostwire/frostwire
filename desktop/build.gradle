@@ -1212,7 +1212,7 @@ test {
     // Read by tests as text: without them here, a change to one leaves the tests "up to date".
     inputs.files('../README.md', '../ICEBRIDGE.md', '.env.example', 'changelog.txt',
             // What ReadmeBuildInstructionsTest compares.
-            'README.md', '../android/README.md', '../android/build.gradle', '../android/telluride-native.gradle',
+            'README.md', '../android/README.md', '../android/build.gradle', '../android/rust-native.gradle',
             '../.github/workflows/tests.yml', '../.github/actions/android-setup/action.yml')
             .withPropertyName('documentsUnderTest').withPathSensitivity(PathSensitivity.RELATIVE)
     // It also looks for the Android tests that README names: their names, not what is in them.

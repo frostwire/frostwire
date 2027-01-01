@@ -685,6 +685,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">Порт података мреже (UDP). Подразумевано 0: аутоматски порт за сваку сесију. Додирните за промену.</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">Користи нови релеј (Rust)</string>
+    <string name="icebridge_use_rust_relay_summary">Ако се не покрене, FrostWire се враћа на стари релеј.</string>
     <string name="distributed_icebridge_role_both_label">BOTH — Претражуј и помажи другима у релејисању</string>
     <string name="distributed_icebridge_role_forwarder_label">FORWARDER — Само релеј (без локалних одговора на претрагу)</string>
     <string name="distributed_icebridge_role_client_label">CLIENT — Само претрага (не делуј као јавни релеј)</string>

@@ -481,6 +481,10 @@ public final class Constants {
    */
   public static final String PREF_KEY_ICEBRIDGE_ROLE = "frostwire.prefs.icebridge.role";
 
+  /** Try the Rust relay before Java for local distributed search. Off by default. */
+  public static final String PREF_KEY_ICEBRIDGE_USE_RUST_RELAY =
+      "frostwire.prefs.icebridge.use_rust_relay";
+
   /**
    * Boolean preference, default true: whether other people can browse, and crawlers index, the list
    * of torrents this device is seeding.

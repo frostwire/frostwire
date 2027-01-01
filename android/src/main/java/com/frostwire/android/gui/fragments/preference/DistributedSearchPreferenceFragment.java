@@ -35,6 +35,7 @@ import com.frostwire.android.gui.util.UIUtils;
 import com.frostwire.android.gui.views.AbstractPreferenceFragment;
 import com.frostwire.android.gui.views.preference.ButtonActionPreference;
 import com.frostwire.android.search.AndroidRelayStack;
+import com.frostwire.android.search.LocalRelay;
 import com.frostwire.android.util.SystemUtils;
 import com.frostwire.bittorrent.BTEngine;
 import com.frostwire.platform.Platforms;
@@ -46,7 +47,6 @@ import com.frostwire.search.relay.KarmaConstants;
 import com.frostwire.search.relay.PeerDirectory;
 import com.frostwire.search.relay.RelayConstants;
 import com.frostwire.search.relay.icebridge.IceBridgeHostCache;
-import com.frostwire.search.relay.icebridge.IceBridgeServer;
 import com.frostwire.util.Hex;
 import com.frostwire.util.Logger;
 import java.io.File;
@@ -865,10 +865,7 @@ public final class DistributedSearchPreferenceFragment extends AbstractPreferenc
         });
   }
 
-  /**
-   * Editable rUDP port and role. Values are stored in prefs; stack picks them up on Start / restart
-   * IceBridge.
-   */
+  /** Saved port and role changes take effect on the next IceBridge start. */
   private void setupIceBridgePortAndRolePrefs() {
     EditTextPreference rudpPref = findPreference(Constants.PREF_KEY_ICEBRIDGE_RUDP_PORT);
     if (rudpPref != null) {
@@ -945,8 +942,8 @@ public final class DistributedSearchPreferenceFragment extends AbstractPreferenc
           int rudp = configuredRudp;
           int control = 0;
           String role = safePrefString(Constants.PREF_KEY_ICEBRIDGE_ROLE, "BOTH");
-          if (stack != null && stack.server() != null) {
-            IceBridgeServer server = stack.server();
+          LocalRelay server = stack != null ? stack.server() : null;
+          if (server != null) {
             rudp = server.rudpPort();
             control = server.controlPort();
           }

@@ -683,6 +683,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">Port de données du maillage (UDP). Par défaut 0 : port automatique à chaque session. Touchez pour modifier.</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">Utiliser le nouveau relais (Rust)</string>
+    <string name="icebridge_use_rust_relay_summary">Si le relais ne démarre pas, FrostWire réutilise l’ancien.</string>
     <string name="distributed_icebridge_role_both_label">BOTH — Rechercher et aider à relayer pour les autres</string>
     <string name="distributed_icebridge_role_forwarder_label">FORWARDER — Relais uniquement (aucune réponse de recherche locale)</string>
     <string name="distributed_icebridge_role_client_label">CLIENT — Recherche uniquement (ne pas servir de relais public)</string>

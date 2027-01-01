@@ -684,6 +684,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">メッシュのデータポート（UDP）。デフォルトは0：セッションごとにポートを自動選択。タップして変更します。</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">新しいリレーを使う（Rust）</string>
+    <string name="icebridge_use_rust_relay_summary">起動できない場合、FrostWire は従来のリレーに戻します。</string>
     <string name="distributed_icebridge_role_both_label">BOTH — 検索し、他のユーザーのリレーも支援</string>
     <string name="distributed_icebridge_role_forwarder_label">FORWARDER — リレーのみ（ローカルの検索応答なし）</string>
     <string name="distributed_icebridge_role_client_label">CLIENT — 検索のみ（公開リレーとして動作しない）</string>

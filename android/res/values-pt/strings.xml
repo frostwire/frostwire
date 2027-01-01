@@ -683,6 +683,8 @@
     <string name="distributed_icebridge_rudp_port_title">rUDP port</string>
     <string name="distributed_icebridge_rudp_port_summary">Porta de dados da malha (UDP). Predefinição 0: porta automática em cada sessão. Toque para alterar.</string>
     <string name="distributed_icebridge_role_title">Role</string>
+    <string name="icebridge_use_rust_relay_title">Usar o novo retransmissor (Rust)</string>
+    <string name="icebridge_use_rust_relay_summary">Se não iniciar, o FrostWire volta a usar o anterior.</string>
     <string name="distributed_icebridge_role_both_label">BOTH — Pesquisar e ajudar a retransmitir para outros</string>
     <string name="distributed_icebridge_role_forwarder_label">FORWARDER — Apenas retransmitir (sem respostas de pesquisa locais)</string>
     <string name="distributed_icebridge_role_client_label">CLIENT — Apenas pesquisar (não atuar como relé público)</string>

@@ -39,7 +39,7 @@ Pre-requisites:
 * **Python 3.7+** with `rich` (`pip install rich`) — for the launcher tool
 * **Android SDK** - Minimum API 26 (Android 8.0 Oreo), Target API 36 (Android 16), compiled with the SDK of API 37.1
 * **Android NDK 27.2.12479018** (set `ANDROID_NDK_HOME`, or install it under your SDK's `ndk/` folder)
-* **Rust** (`rustup target add aarch64-linux-android x86_64-linux-android`) and **cargo-ndk** (`cargo install cargo-ndk`): the `telluride` git submodule (`git submodule update --init telluride`) is built into `libtelluride_jni.so` by the `buildTellurideNative` Gradle task. Without Rust, pass `-PtellurideLibsDir=/path` with a prebuilt `<abi>/libtelluride_jni.so` tree (the `libtelluride-android` artifact of the telluride release workflow)
+* **Rust** (`rustup target add aarch64-linux-android x86_64-linux-android`) and **cargo-ndk** (`cargo install cargo-ndk`) for two git submodules (`git submodule update --init`): `telluride` is built into `libtelluride_jni.so` by the `buildTellurideNative` Gradle task, and `icebridge-rs`, the new relay of distributed search, into `libicebridge_jni.so` by `buildIcebridgeNative`. Without Rust, pass `-PtellurideLibsDir=/path` and `-PicebridgeLibsDir=/path` with prebuilt `<abi>/lib*_jni.so` trees. An app built without `icebridge-rs` uses the Java relay
 * **Gradle** (included with the `gradlew` Gradle Wrapper script)
 * **Git** to clone and version control the project
 
@@ -185,7 +185,7 @@ org.gradle.jvmargs=-Xmx2560m -XX:+UseParallelGC --enable-native-access=ALL-UNNAM
 
 ### Telluride native library build errors
 
-`buildTellurideNative` needs the `telluride` submodule checked out, `cargo` and `cargo-ndk` on the PATH, and NDK 27.2.12479018. The unit tests do not need any of them.
+`buildTellurideNative` and `buildIcebridgeNative` need their submodules checked out, `cargo` and `cargo-ndk` on the PATH, and NDK 27.2.12479018. The unit tests do not need any of them.
 
 # Running Tests
 

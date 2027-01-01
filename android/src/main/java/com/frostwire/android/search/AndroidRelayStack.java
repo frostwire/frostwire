@@ -70,6 +70,7 @@ import com.frostwire.search.relay.icebridge.client.PeerRegistrySync;
 import com.frostwire.transfers.Transfer;
 import com.frostwire.util.Logger;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ScheduledFuture;
@@ -81,11 +82,8 @@ import java.util.function.BooleanSupplier;
 /**
  * Wires up the IceBridge distributed search stack in-process on Android.
  *
- * <p>Unlike desktop (which spawns a separate {@code icebridge.jar} subprocess), Android runs {@link
- * IceBridgeServer} directly within the app process.
- *
- * <p>Phase 2: identity, in-process IceBridgeServer, IceBridgeClient (OkHttp),
- * IceBridgeSearchTransport, RelaySearchService, IncomingSearchRequestHandler.
+ * <p>Phase 2: identity, optional local relay, IceBridgeClient (OkHttp), IceBridgeSearchTransport,
+ * RelaySearchService, IncomingSearchRequestHandler.
  *
  * <p>Phase 3: SharedTorrentIndexer (indexes downloads into LocalIndex), PeerDirectory (tracks
  * discovered peers with trust scores), DhtPeerDiscoverySource (BEP 5 rendezvous),
@@ -137,7 +135,7 @@ public final class AndroidRelayStack implements AutoCloseable {
 
   private final AndroidLocalIndex localIndex;
   private final IdentityKeys identity;
-  private final IceBridgeServer server;
+  private final LocalRelay server;
   private final IceBridgeClient client;
   private final IceBridgeSearchTransport transport;
   private final RelaySearchService searchService;
@@ -296,6 +294,60 @@ public final class AndroidRelayStack implements AutoCloseable {
             || network.isVpnConnected());
   }
 
+  /** Both resources transfer to the stack only after the selected relay is ready. */
+  record LocalConnection(LocalRelay relay, IceBridgeClient client) {}
+
+  static LocalConnection startLocal(
+      IceBridgeConfig config, boolean useRust, BooleanSupplier permitted) throws Exception {
+    for (boolean rust = useRust; ; rust = false) {
+      requirePermitted(permitted);
+      LocalRelay relay = null;
+      IceBridgeClient client = null;
+      try {
+        if (rust) {
+          relay = new RustRelay(config);
+        } else {
+          IceBridgeServer server = new IceBridgeServer(config);
+          relay = new JavaRelay(server);
+          requirePermitted(permitted);
+          server.start();
+        }
+        requirePermitted(permitted);
+        int udp = relay.rudpPort();
+        if (udp <= 0 || udp > 65535) {
+          throw new IOException("Invalid IceBridge UDP port " + udp);
+        }
+        int control = relay.controlPort();
+        client = new IceBridgeClient(control);
+        client.setAuthToken(relay.authToken());
+        if (rust && !client.health()) {
+          throw new IOException("Rust IceBridge health check failed");
+        }
+        requirePermitted(permitted);
+        LOG.info(
+            "AndroidRelayStack: "
+                + (rust ? "Rust" : "Java")
+                + " IceBridge started: rudpPort="
+                + udp
+                + " controlPort="
+                + control
+                + " role="
+                + config.role());
+        return new LocalConnection(relay, client);
+      } catch (Throwable failure) {
+        try {
+          if (client != null) client.close();
+        } finally {
+          if (relay != null) relay.close();
+        }
+        if (!rust || !permitted.getAsBoolean()) {
+          throw failure;
+        }
+        LOG.warn("Rust IceBridge failed to start, trying Java", failure);
+      }
+    }
+  }
+
   private static AndroidRelayStack startNew(
       Context context,
       File homeDir,
@@ -303,7 +355,7 @@ public final class AndroidRelayStack implements AutoCloseable {
       BooleanSupplier ownerActive,
       StartupObserver observer) {
     AndroidLocalIndex li = null;
-    IceBridgeServer srv = null;
+    LocalRelay srv = null;
     IceBridgeClient cl = null;
     IceBridgeSearchTransport tr = null;
     IncomingSearchRequestHandler ih = null;
@@ -392,6 +444,7 @@ public final class AndroidRelayStack implements AutoCloseable {
       String remoteUrl = System.getProperty("frostwire.icebridge.remoteUrl", "");
       String remoteToken = System.getProperty("frostwire.icebridge.remoteToken", "");
       boolean useRemote = false;
+      boolean useRust = false;
       File remoteCfg = new File(homeDir, "icebridge-remote.txt");
       if ((remoteUrl == null || remoteUrl.isEmpty()) && remoteCfg.isFile()) {
         try {
@@ -418,12 +471,15 @@ public final class AndroidRelayStack implements AutoCloseable {
         } else {
           useRemote = true;
         }
+        if (!useRemote) {
+          useRust = cm.getBoolean(Constants.PREF_KEY_ICEBRIDGE_USE_RUST_RELAY);
+        }
       } catch (Throwable t) {
-        LOG.warn("AndroidRelayStack: config read for remote IceBridge failed", t);
+        LOG.warn("AndroidRelayStack: config read for IceBridge failed", t);
       }
 
-      com.frostwire.search.relay.icebridge.IceBridgeTopology.get()
-          .applyForRole(readConfiguredRole());
+      IceBridgeConfig.Role role = readConfiguredRole();
+      com.frostwire.search.relay.icebridge.IceBridgeTopology.get().applyForRole(role);
       int meshRudpPort = PeerRegistrySync.ICEBRIDGE_RUDP_PORT;
       karmaCache =
           new PeerKarmaCache(
@@ -451,7 +507,6 @@ public final class AndroidRelayStack implements AutoCloseable {
         srv = null;
       } else {
         int configuredRudp = readConfiguredRudpPort();
-        IceBridgeConfig.Role role = readConfiguredRole();
         // relayPort=0: peers are verified over rUDP, there is no identity TCP port.
         IceBridgeConfig config =
             IceBridgeConfig.newBuilder()
@@ -468,20 +523,10 @@ public final class AndroidRelayStack implements AutoCloseable {
                 .maxQpsPerKey(5.0)
                 .build();
 
-        srv = new IceBridgeServer(config);
-        requirePermitted(permitted);
-        srv.start();
+        LocalConnection connection = startLocal(config, useRust, permitted);
+        srv = connection.relay();
+        cl = connection.client();
         meshRudpPort = srv.rudpPort();
-        LOG.info(
-            "AndroidRelayStack: IceBridgeServer started: rudpPort="
-                + srv.rudpPort()
-                + " controlPort="
-                + srv.controlPort()
-                + " role="
-                + role);
-
-        cl = new IceBridgeClient(srv.controlPort());
-        cl.setAuthToken(srv.authToken());
         cl.setOwnPub(ident.ed25519PubRaw());
       }
 
@@ -505,7 +550,7 @@ public final class AndroidRelayStack implements AutoCloseable {
       ih.setCatalogVisibilityPolicy(catalogVisibility);
       // Gnutella leaf model: CLIENT answers locally but never forwards.
       // Applies to both in-process and USE_REMOTE paths.
-      ih.setForwardingEnabled(readConfiguredRole() != IceBridgeConfig.Role.CLIENT);
+      ih.setForwardingEnabled(role != IceBridgeConfig.Role.CLIENT);
       // On by default: others can browse what this device seeds unless the user turned it off.
       ih.setPublicCatalogEnabled(isPublicCatalogEnabled());
       // Symmetric holder: answer TORRENT_FETCH (Protocol #3 METADATA) for
@@ -527,8 +572,7 @@ public final class AndroidRelayStack implements AutoCloseable {
         }
       } catch (Throwable ignored) {
       }
-      IceBridgeConfig.Role syncRole = readConfiguredRole();
-      prs = new PeerRegistrySync(cl, pd, localHost, meshRudpPort, ident, syncRole, li);
+      prs = new PeerRegistrySync(cl, pd, localHost, meshRudpPort, ident, role, li);
       if (indexer != null) {
         indexer.setIndexChangedListener(prs::announceIndexDigestSoon);
       }
@@ -543,7 +587,7 @@ public final class AndroidRelayStack implements AutoCloseable {
               + " remote="
               + useRemote
               + " role="
-              + syncRole);
+              + role);
 
       observer.phase(RelayStartupTracker.Phase.DISCOVERY);
       DhtPeerDiscoverySource dhtDiscoverySource = new DhtPeerDiscoverySource(btEngine);
@@ -597,8 +641,7 @@ public final class AndroidRelayStack implements AutoCloseable {
               ? com.frostwire.search.relay.NodeCapabilities.PUBLIC_CATALOG
               : 0L;
       IdentityRecordPublisher identityPublisher =
-          new IdentityRecordPublisher(
-              ident, meshRudpPort, meshRudpPort, syncRole.name(), extraCaps);
+          new IdentityRecordPublisher(ident, meshRudpPort, meshRudpPort, role.name(), extraCaps);
       IndexAnnouncementPublisher indexPublisher =
           new IndexAnnouncementPublisher(li, ident, catalogVisibility);
       // Phones join as CLIENT leaves: announce the peer topic so holders can be found, but never
@@ -648,17 +691,14 @@ public final class AndroidRelayStack implements AutoCloseable {
       AndroidRelayStack stack = null;
       // Healthy CLIENT leaves promote to capped forwarders (Gnutella ultrapeer
       // promotion); USE_REMOTE stacks have no local sessions and stay leaves.
-      if (syncRole == IceBridgeConfig.Role.CLIENT && LeafPromotionManager.promotionEnabledByEnv()) {
-        final IceBridgeServer promotionServer = srv;
+      if (role == IceBridgeConfig.Role.CLIENT && LeafPromotionManager.promotionEnabledByEnv()) {
+        final LocalRelay promotionServer = srv;
         final IncomingSearchRequestHandler promotionHandler = ih;
         final long promotionStartMs = SystemClock.elapsedRealtime();
         promotion =
             new LeafPromotionManager(
                 ConnectivityDetector.instance()::isConnectable,
-                () ->
-                    promotionServer != null
-                        ? promotionServer.rudpSessionManager().sessionCount()
-                        : 0,
+                () -> promotionServer != null ? promotionServer.sessionCount() : 0,
                 () -> SystemClock.elapsedRealtime() - promotionStartMs,
                 permitted);
         promotion.addTarget(promotionHandler);
@@ -735,7 +775,8 @@ public final class AndroidRelayStack implements AutoCloseable {
       if (srv != null)
         try {
           srv.close();
-        } catch (Throwable ignored) {
+        } catch (Throwable failure) {
+          LOG.warn("Error closing relay after failed startup", failure);
         }
       if (indexer != null) {
         BTEngineListenerChain.remove(btEngine, indexer);
@@ -768,7 +809,7 @@ public final class AndroidRelayStack implements AutoCloseable {
   private AndroidRelayStack(
       AndroidLocalIndex localIndex,
       IdentityKeys identity,
-      IceBridgeServer server,
+      LocalRelay server,
       IceBridgeClient client,
       IceBridgeSearchTransport transport,
       RelaySearchService searchService,
@@ -851,7 +892,7 @@ public final class AndroidRelayStack implements AutoCloseable {
    *
    * @return the server
    */
-  public IceBridgeServer server() {
+  public LocalRelay server() {
     return server;
   }
 

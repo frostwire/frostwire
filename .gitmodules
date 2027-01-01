@@ -2,3 +2,7 @@
 	path = telluride
 	url = git@github.com:frostwire/telluride.git
 	branch = master
+[submodule "icebridge-rs"]
+	path = icebridge-rs
+	url = https://github.com/frostwire/icebridge-rs.git
+	branch = master

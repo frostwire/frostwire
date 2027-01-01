@@ -16,18 +16,19 @@
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Telluride, FrostWire's media extractor, is a Rust library (the ../telluride git submodule, crate
-// rs/jni) that TellurideNative loads as libtelluride_jni.so.
-//
-// buildTellurideNative builds it with cargo-ndk, or, with -PtellurideLibsDir=/path, copies it from
-// a prebuilt directory laid out as <abi>/libtelluride_jni.so (the libtelluride-android artifact of
-// the telluride release workflow, unzipped). The result goes into every variant's jniLibs, so only
-// APK/AAB builds need Rust and the NDK: the unit tests and lint do not.
+// APK/AAB builds use cargo-ndk or prebuilt <abi>/lib<name>_jni.so trees supplied via
+// -PtellurideLibsDir or -PicebridgeLibsDir. Unit tests and lint need neither.
 
 import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
-abstract class BuildTellurideNative extends DefaultTask {
+abstract class BuildRustNative extends DefaultTask {
+    @Input
+    abstract Property<String> getLibraryName()
+
+    @Input
+    abstract Property<Boolean> getOptionalCrate()
+
     @InputFiles
     @PathSensitive(PathSensitivity.RELATIVE)
     abstract ConfigurableFileCollection getRustSources()
@@ -59,18 +60,23 @@ abstract class BuildTellurideNative extends DefaultTask {
 
     @TaskAction
     void build() {
+        String library = "lib${libraryName.get()}_jni.so"
         File out = outputDir.get().asFile
         fileOps.delete { it.delete(out) }
         if (prebuiltDir.isPresent()) {
             fileOps.copy {
                 it.from(prebuiltDir.get())
                 it.into(out)
-                it.include(abis.get().collect { "${it}/libtelluride_jni.so".toString() })
+                it.include(abis.get().collect { "${it}/${library}".toString() })
             }
         } else {
             File manifest = new File(crateDir.get().asFile, "jni/Cargo.toml")
-            if (!manifest.exists()) {
-                throw new GradleException("The telluride submodule is empty: run 'git submodule update --init telluride'")
+            if (!manifest.isFile()) {
+                if (optionalCrate.get()) {
+                    logger.lifecycle("No ${manifest}: skipping ${library}, using the Java relay")
+                    return
+                }
+                throw new GradleException("No ${manifest}: run 'git submodule update --init'")
             }
             File ndk = new File(ndkDir.get())
             if (!ndk.isDirectory()) {
@@ -87,42 +93,53 @@ abstract class BuildTellurideNative extends DefaultTask {
             }
         }
         abis.get().each { abi ->
-            if (!new File(out, "${abi}/libtelluride_jni.so").exists()) {
-                throw new GradleException("libtelluride_jni.so for ${abi} was not produced")
+            if (!new File(out, "${abi}/${library}").exists()) {
+                throw new GradleException("${library} for ${abi} was not produced")
             }
         }
     }
 }
 
-def tellurideNdkVersion = "27.2.12479018"
-def tellurideNdkDir = {
+def rustNdkVersion = "27.2.12479018"
+def rustNdkDir = {
     def fromEnv = System.getenv("ANDROID_NDK_HOME")
     if (fromEnv) return fromEnv
     def sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?:
             "${System.getProperty('user.home')}/Library/Android/sdk"
-    return "${sdk}/ndk/${tellurideNdkVersion}".toString()
+    return "${sdk}/ndk/${rustNdkVersion}".toString()
 }
 
-def buildTelluride = tasks.register("buildTellurideNative", BuildTellurideNative) {
-    group = "build"
-    description = "Builds libtelluride_jni.so with cargo-ndk, or copies it from -PtellurideLibsDir."
-    def crate = layout.projectDirectory.dir("../telluride")
-    rustSources.from(fileTree(crate) {
-        include "src/**", "jni/src/**", "Cargo.toml", "Cargo.lock", "build.rs", "jni/Cargo.toml", "jni/Cargo.lock"
-    })
-    crateDir.set(crate)
-    abis.set(["arm64-v8a", "x86_64"])
-    minApi.set("26")
-    ndkDir.set(providers.provider { tellurideNdkDir() })
-    if (project.hasProperty("tellurideLibsDir")) {
-        prebuiltDir.set(project.property("tellurideLibsDir").toString())
-        rustSources.from(project.property("tellurideLibsDir").toString())
+def registerNative = { String libraryId, String folder, String libsProperty, boolean optional ->
+    def crate = layout.projectDirectory.dir(folder)
+    def prebuilt = providers.gradleProperty(libsProperty)
+    tasks.register("build${libraryId.capitalize()}Native", BuildRustNative) {
+        group = "build"
+        description = "Builds lib${libraryId}_jni.so with cargo-ndk or copies it from -P${libsProperty}."
+        libraryName.set(libraryId)
+        optionalCrate.set(optional)
+        crateDir.set(crate)
+        rustSources.from(fileTree(crate) {
+            include "src/**", "jni/src/**", "Cargo.toml", "Cargo.lock", "build.rs",
+                    "jni/Cargo.toml", "jni/Cargo.lock", "jni/build.rs"
+        })
+        abis.set(["arm64-v8a", "x86_64"])
+        minApi.set("26")
+        ndkDir.set(providers.provider { rustNdkDir() })
+        if (prebuilt.isPresent()) {
+            prebuiltDir.set(project.file(prebuilt.get()).absolutePath)
+            rustSources.from(prebuiltDir.get())
+        }
+        outputDir.set(layout.buildDirectory.dir("${libraryId}-jni"))
     }
-    outputDir.set(layout.buildDirectory.dir("telluride-jni"))
 }
+
+def telluride = registerNative("telluride", "../telluride", "tellurideLibsDir", false)
+def icebridge = registerNative("icebridge", "../icebridge-rs", "icebridgeLibsDir", true)
 
 androidComponents {
     onVariants(selector().all()) { variant ->
-        variant.sources.jniLibs.addGeneratedSourceDirectory(buildTelluride, BuildTellurideNative::getOutputDir)
+        [telluride, icebridge].each { task ->
+            variant.sources.jniLibs.addGeneratedSourceDirectory(task, BuildRustNative::getOutputDir)
+        }
     }
 }

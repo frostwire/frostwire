@@ -7,20 +7,34 @@
 package com.frostwire.android.search;
 
 import com.frostwire.search.relay.IdentityKeys;
+import java.io.File;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.security.KeyFactory;
 import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.Arrays;
 
 /**
  * Builds software Ed25519 identities for unit tests without loading the jlibtorrent native library.
  */
 final class TestIdentityKeys {
   private TestIdentityKeys() {}
+
+  static void save(File file) throws Exception {
+    KeyPair pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+    byte[] secret = pair.getPrivate().getEncoded();
+    byte[] pub = pair.getPublic().getEncoded();
+    IdentityKeys.save(
+        fromSeedWithoutNative(
+            Arrays.copyOfRange(secret, secret.length - 32, secret.length),
+            Arrays.copyOfRange(pub, pub.length - 32, pub.length)),
+        file);
+  }
 
   static IdentityKeys fromSeedWithoutNative(byte[] rawSeed, byte[] rawPub) throws Exception {
     byte[] pkcs8Prefix = {

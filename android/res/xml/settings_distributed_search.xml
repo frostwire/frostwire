@@ -57,6 +57,13 @@
             android:entryValues="@array/icebridge_role_values"
             android:defaultValue="BOTH" />
 
+        <SwitchPreference
+            android:key="frostwire.prefs.icebridge.use_rust_relay"
+            android:dependency="frostwire.prefs.icebridge.enabled"
+            android:title="@string/icebridge_use_rust_relay_title"
+            android:summary="@string/icebridge_use_rust_relay_summary"
+            android:defaultValue="false" />
+
         <Preference
             android:key="frostwire.prefs.distributed.icebridge.restart_hint"
             android:title="@string/distributed_icebridge_restart_hint_title"
