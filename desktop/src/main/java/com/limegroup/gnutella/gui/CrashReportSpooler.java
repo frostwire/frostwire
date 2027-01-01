@@ -53,7 +53,10 @@ public final class CrashReportSpooler {
   private static final Gson GSON = new Gson();
   private static final String ENDPOINT = "https://icebase.frostwire.com/";
   private static final int MAX_REPORTS = 5;
-  private static final int MAX_FRAMES = 64;
+
+  /** Maximum stack depth in a report, also used when sampling a monitor owner. */
+  public static final int MAX_FRAMES = 64;
+
   private static final int MAX_CAUSE_HOPS = 10;
   // Per-key flood control on the Icebase path: at most THROTTLE_MAX_PER_KEY reports
   // per key per rolling THROTTLE_WINDOW_MILLIS window. Fail open on any internal error.
@@ -318,16 +321,17 @@ public final class CrashReportSpooler {
       int violationCount,
       StackTraceElement[] capturedStack,
       GcWindow gcWindow) {
-    recordStrictMode(violationClass, violationCount, capturedStack, gcWindow, null);
+    recordStrictMode(violationClass, violationCount, capturedStack, gcWindow, null, null);
   }
 
-  /** Also adds where the CPU went during that window, when it was measured. */
+  /** Adds the CPU window and the blocking monitor's class and owner stack when available. */
   public static void recordStrictMode(
       String violationClass,
       int violationCount,
       StackTraceElement[] capturedStack,
       GcWindow gcWindow,
-      StallCpu.Window cpuWindow) {
+      StallCpu.Window cpuWindow,
+      Cause cause) {
     try {
       // Counted even when the report is throttled: the session still stalled.
       LivePresenceHeartbeat.stallRecorded();
@@ -349,7 +353,7 @@ public final class CrashReportSpooler {
             spooler,
             s ->
                 s.spoolStrictMode(
-                    violationClass, violationCount, capturedStack, gcWindow, cpuWindow),
+                    violationClass, violationCount, capturedStack, gcWindow, cpuWindow, cause),
             "strictmode");
       }
     } catch (Throwable ignored) {
@@ -426,8 +430,19 @@ public final class CrashReportSpooler {
       StackTraceElement[] capturedStack,
       GcWindow gcWindow,
       StallCpu.Window cpuWindow) {
+    spoolStrictMode(violationClass, violationCount, capturedStack, gcWindow, cpuWindow, null);
+  }
+
+  void spoolStrictMode(
+      String violationClass,
+      int violationCount,
+      StackTraceElement[] capturedStack,
+      GcWindow gcWindow,
+      StallCpu.Window cpuWindow,
+      Cause cause) {
     spoolPayload(
-        strictModeReportFor(violationClass, violationCount, capturedStack, gcWindow, cpuWindow));
+        strictModeReportFor(
+            violationClass, violationCount, capturedStack, gcWindow, cpuWindow, cause));
   }
 
   /**
@@ -494,8 +509,7 @@ public final class CrashReportSpooler {
         oomKind(problem),
         missingClass(problem),
         frames,
-        root == null ? null : sanitizeViolationClass(root.getClass().getName()),
-        root == null ? null : framesFor(root.getStackTrace()),
+        root == null ? null : new Cause(root.getClass().getName(), root.getStackTrace()),
         UUID.randomUUID().toString().replace("-", ""));
   }
 
@@ -534,7 +548,8 @@ public final class CrashReportSpooler {
       int violationCount,
       StackTraceElement[] capturedStack,
       GcWindow gcWindow,
-      StallCpu.Window cpuWindow) {
+      StallCpu.Window cpuWindow,
+      Cause cause) {
     // An unusually long suspension can exceed Icebase's one-hour limit. Keep the
     // stack, but never shorten the window or substitute lifetime allocations.
     ThreadCensus census =
@@ -563,6 +578,7 @@ public final class CrashReportSpooler {
         runTag + sanitizeViolationClass(violationClass, 200 - runTag.length()),
         clamp(violationCount, 1, 1000),
         capturedStack == null ? null : framesFor(capturedStack),
+        cause,
         gcWindow,
         cpuWindow,
         UUID.randomUUID().toString().replace("-", ""));
@@ -860,6 +876,20 @@ public final class CrashReportSpooler {
     }
   }
 
+  /**
+   * Why a report's own stack stopped where it did: the root exception of a crash with its stack, or
+   * the lock a freeze waited for and the stack of the thread that held it.
+   */
+  public record Cause(String className, StackTraceElement[] stack) {
+    private String reportedClass() {
+      return sanitizeViolationClass(className);
+    }
+
+    private Frame[] reportedFrames() {
+      return framesFor(stack);
+    }
+  }
+
   private static final class CrashReport {
     private final int schema_version = 1;
     private final String report_type = "crash";
@@ -951,8 +981,7 @@ public final class CrashReportSpooler {
         String oomKind,
         String missingClass,
         Frame[] stackFrames,
-        String causeClass,
-        Frame[] causeFrames,
+        Cause cause,
         String nonce) {
       this.app_version = appVersion;
       this.app_build = Integer.toString(appBuild);
@@ -990,8 +1019,8 @@ public final class CrashReportSpooler {
               : index.filesJsonBytes();
       this.missing_class = missingClass;
       this.stack_frames = stackFrames;
-      this.cause_class = causeClass;
-      this.cause_frames = causeFrames;
+      this.cause_class = cause == null ? null : cause.reportedClass();
+      this.cause_frames = cause == null ? null : cause.reportedFrames();
       this.report_nonce = nonce;
     }
   }
@@ -1063,6 +1092,11 @@ public final class CrashReportSpooler {
     private final int violation_count;
     private final Frame[] stack_frames;
 
+    /** The lock the EDT waited for and its holder's stack; both null, and left out, without one. */
+    private final String cause_class;
+
+    private final Frame[] cause_frames;
+
     /** Null, and then left out of the JSON, when the stall's GC activity wasn't measured. */
     private final Integer gc_count;
 
@@ -1098,6 +1132,7 @@ public final class CrashReportSpooler {
         String violationClass,
         int violationCount,
         Frame[] stackFrames,
+        Cause cause,
         GcWindow gcWindow,
         StallCpu.Window cpuWindow,
         String nonce) {
@@ -1129,6 +1164,8 @@ public final class CrashReportSpooler {
       this.violation_class = violationClass;
       this.violation_count = violationCount;
       this.stack_frames = stackFrames;
+      this.cause_class = cause == null ? null : cause.reportedClass();
+      this.cause_frames = cause == null ? null : cause.reportedFrames();
       this.gc_count = gcWindow == null ? null : gcWindow.count();
       this.gc_time_ms = gcWindow == null ? null : gcWindow.timeMs();
       this.gc_window_ms = gcWindow == null ? null : gcWindow.windowMs();

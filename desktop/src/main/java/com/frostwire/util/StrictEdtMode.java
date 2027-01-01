@@ -15,8 +15,8 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
-import java.util.function.Function;
 
 /**
  * Drop this utility in your app and call it before you create any Swing UI. It will:
@@ -129,7 +129,8 @@ public final class StrictEdtMode {
       System.err.flush();
       if (isRenderPipelineStall(edtStack)) {
         System.err.println(
-            "Strict EDT mode: render pipeline stall (pure JDK/Swing paint, no app frames); process will continue.");
+            "Strict EDT mode: render pipeline stall (pure JDK/Swing paint, no app frames); process"
+                + " will continue.");
         System.err.flush();
         return;
       }
@@ -280,7 +281,6 @@ public final class StrictEdtMode {
         Integer edtCpuMs = StallCpu.deltaMs(halfwayEdtCpuNs, StallCpu.threadCpuNs(edt));
         var secondHalf = gcWindow(halfwayGc, halfwayNanos, end, now);
         String processTag = tag.isEmpty() ? processStallTag(secondHalf, thresholdMs) : "";
-        boolean waited = EdtWaits.waited(halfwayWaits, EdtWaits.of(edt));
         StallCpu.Window cpu = StallCpu.since(baseline.cpu(), edt);
         boolean ownLoad = isOwnLoad(cpu, window, Runtime.getRuntime().availableProcessors());
         dumpEdtAndQueueReport(
@@ -293,7 +293,8 @@ public final class StrictEdtMode {
             window,
             cpu,
             processTag,
-            report -> {
+            (report, info) -> {
+              boolean waited = EdtWaits.waited(halfwayWaits, EdtWaits.from(info));
               String starved =
                   waited || ownLoad || !warmedUp
                       ? ""
@@ -313,37 +314,45 @@ public final class StrictEdtMode {
         CrashReportSpooler.GcWindow gcWindow,
         StallCpu.Window cpuWindow,
         String windowTag,
-        Function<StallReport, String> starvedTag) {
+        BiFunction<StallReport, ThreadInfo, String> starvedTag) {
+      // Read the stack, monitor and wait counters together so they describe the same instant.
+      ThreadInfo info = threadInfo(edt, Integer.MAX_VALUE);
+      StackTraceElement[] edtStack = info == null ? edt.getStackTrace() : info.getStackTrace();
+      boolean sampledTheStalledEvent = stalledEventStillRunning.getAsBoolean();
+      StallReport report = stallReport(tag, edtStack, sampledTheStalledEvent, earlySample);
+      boolean renderStall = isRenderPipelineStall(edtStack);
+      boolean toolkitStall = isWindowsToolkitOnlyStall(report.stack());
+      long now = System.currentTimeMillis();
+      boolean queue =
+          !renderStall && !toolkitStall && now - lastProductionReportMillis >= REPORT_COOLDOWN_MS;
+      // Never attach a threshold owner to an earlier sample or to a different event.
+      var cause =
+          queue
+                  && sampledTheStalledEvent
+                  && report.stack() == edtStack
+                  && !STACK_MISSED_TAG.equals(report.tag())
+              ? lockCause(info)
+              : null;
+
       System.err.printf(
           "=== STRICT-EDT VIOLATION: event took > %,d ms on %s ===%n", thresholdMs, edt);
       System.err.println("Event: " + event);
-
-      // Sample only the EDT: walking every thread is slow on small machines and widens the
-      // window in which the stalled event finishes before its stack is captured.
-      StackTraceElement[] edtStack = edt.getStackTrace();
-      // The stalled event may finish while the stack is taken; the sample then shows other work.
-      boolean sampledTheStalledEvent = stalledEventStillRunning.getAsBoolean();
       System.err.println("--- EDT stack ---");
       for (StackTraceElement ste : edtStack) {
         System.err.println("\tat " + ste);
       }
-      // Also include lock info (who might be blocking us)
-      ThreadMXBean mx = ManagementFactory.getThreadMXBean();
-      ThreadInfo ti = mx.getThreadInfo(edt.threadId());
-      if (ti != null) {
+      if (info != null) {
         System.err.println("--- EDT lock info ---");
-        System.err.println(ti.toString());
+        System.err.println(info);
       }
 
       System.err.flush();
-      if (isRenderPipelineStall(edtStack)) {
+      if (renderStall) {
         System.err.println("Strict EDT mode: render pipeline stall; skipping Icebase report.");
         System.err.flush();
         return;
       }
-      StallReport report = stallReport(tag, edtStack, sampledTheStalledEvent, earlySample);
-      // Checked on the stack to be reported, which may be the early sample.
-      if (isWindowsToolkitOnlyStall(report.stack())) {
+      if (toolkitStall) {
         System.err.println("Strict EDT mode: Windows toolkit-only stall; skipping Icebase report.");
         System.err.flush();
         return;
@@ -373,29 +382,67 @@ public final class StrictEdtMode {
       System.err.printf(
           "--- CPU, GC and allocation cover the event's last %,d ms ---%n", gcWindow.windowMs());
       if (windowTag.isEmpty() && tag.isEmpty()) {
-        windowTag = starvedTag.apply(report);
+        windowTag = starvedTag.apply(report, info);
       }
       String title = windowTag + report.tag() + event.getClass().getName() + "#" + event.getID();
       System.err.println("--- Reported as " + title + " ---");
       System.err.flush();
-      maybeQueueProductionReport(title, report.stack(), gcWindow, cpuWindow);
+      if (queue) {
+        lastProductionReportMillis = now;
+        try {
+          CrashReportSpooler.recordStrictMode(title, 1, report.stack(), gcWindow, cpuWindow, cause);
+        } catch (Throwable failure) {
+          System.err.println("Unable to queue EDT stall report: " + failure);
+        }
+      }
     }
+  }
 
-    private static void maybeQueueProductionReport(
-        String eventDescription,
-        StackTraceElement[] edtStack,
-        CrashReportSpooler.GcWindow gcWindow,
-        StallCpu.Window cpuWindow) {
-      long now = System.currentTimeMillis();
-      if (now - lastProductionReportMillis < REPORT_COOLDOWN_MS) {
-        return;
+  private static ThreadInfo threadInfo(Thread thread, int depth) {
+    try {
+      return ManagementFactory.getThreadMXBean().getThreadInfo(thread.threadId(), depth);
+    } catch (RuntimeException | LinkageError failure) {
+      System.err.println("Unable to sample EDT: " + failure);
+      return null;
+    }
+  }
+
+  static CrashReportSpooler.Cause lockCause(ThreadInfo blocked) {
+    return lockCause(
+        blocked, (ids, depth) -> ManagementFactory.getThreadMXBean().getThreadInfo(ids, depth));
+  }
+
+  static CrashReportSpooler.Cause lockCause(
+      ThreadInfo blocked, BiFunction<long[], Integer, ThreadInfo[]> sample) {
+    if (blocked == null
+        || blocked.getThreadState() != Thread.State.BLOCKED
+        || blocked.getLockInfo() == null
+        || blocked.getLockOwnerId() < 0) {
+      return null;
+    }
+    try {
+      // A separate recheck can miss the owner releasing and reacquiring the monitor.
+      ThreadInfo[] pair =
+          sample.apply(
+              new long[] {blocked.getThreadId(), blocked.getLockOwnerId()},
+              CrashReportSpooler.MAX_FRAMES);
+      ThreadInfo after = pair[0];
+      ThreadInfo owner = pair[1];
+      String lockClass = blocked.getLockInfo().getClassName();
+      if (owner == null
+          || after == null
+          || after.getThreadState() != Thread.State.BLOCKED
+          || after.getBlockedCount() != blocked.getBlockedCount()
+          || after.getLockOwnerId() != blocked.getLockOwnerId()
+          || after.getLockInfo() == null
+          || !lockClass.equals(after.getLockInfo().getClassName())) {
+        return null;
       }
-      lastProductionReportMillis = now;
-      try {
-        CrashReportSpooler.recordStrictMode(eventDescription, 1, edtStack, gcWindow, cpuWindow);
-      } catch (Throwable ignored) {
-        // Reporting must never break event dispatch.
-      }
+      StackTraceElement[] stack = owner.getStackTrace();
+      return stack.length == 0 ? null : new CrashReportSpooler.Cause(lockClass, stack);
+    } catch (RuntimeException | LinkageError failure) {
+      System.err.println("Unable to sample EDT monitor owner: " + failure);
+      return null;
     }
   }
 
@@ -472,7 +519,10 @@ public final class StrictEdtMode {
   record EdtWaits(boolean blocked, long blockedCount, long waitedCount) {
     /** The EDT's waits so far, or null when the JVM can't tell. */
     static EdtWaits of(Thread edt) {
-      ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(edt.threadId());
+      return from(threadInfo(edt, 0));
+    }
+
+    static EdtWaits from(ThreadInfo info) {
       return info == null
           ? null
           : new EdtWaits(

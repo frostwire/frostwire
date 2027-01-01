@@ -125,6 +125,7 @@ FrostWire 7.2.4 UNRELEASED
    - update:The built-in I2P router: the part that connects torrents to it is now I2P 2.14.1, like the router itself. It was still 2.7.0. The addresses of other people on I2P are now looked up through your torrents' own private tunnels
    - update:SQLite 3.55, the database behind the search cache and the index of your shared torrents, with its latest fixes
    - update:Anonymous freeze reports tell a computer that is out of memory or busy with other programs from slow code in FrostWire, so the freezes we can fix stand out (#1692)
+   - update:Anonymous freeze reports can now say which part of FrostWire held up the window (#1773)
    - update:FrostWire started from a terminal, and a standalone IceBridge relay, print how to support development next to their version: https://www.frostwire.com/give
 
 FrostWire 7.2.3 DEC/26/2026

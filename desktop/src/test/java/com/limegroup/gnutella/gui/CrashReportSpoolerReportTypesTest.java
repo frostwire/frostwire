@@ -322,7 +322,10 @@ class CrashReportSpoolerReportTypesTest {
 
     spooler.spoolStrictMode("java.awt.event.FocusEvent#1004", 1, captured);
 
-    var frames = spooledJson(spoolDir.toPath()).getAsJsonArray("stack_frames");
+    var report = spooledJson(spoolDir.toPath());
+    assertFalse(report.has("cause_class"));
+    assertFalse(report.has("cause_frames"));
+    var frames = report.getAsJsonArray("stack_frames");
     assertEquals(3, frames.size());
     assertEquals("java.lang.Object", frames.get(0).getAsJsonObject().get("class").getAsString());
     assertEquals(-2, frames.get(0).getAsJsonObject().get("line").getAsInt());
@@ -332,6 +335,27 @@ class CrashReportSpoolerReportTypesTest {
     for (var frame : frames) {
       assertEquals(Set.of("class", "method", "line"), frame.getAsJsonObject().keySet());
     }
+  }
+
+  @Test
+  void strictmodeIncludesOnlyTheLockClassAndBoundedOwnerFrames() {
+    File dir = tempDir.resolve("lock").toFile();
+    var spooler = new CrashReportSpooler(dir, null, "7.1.1", 333, "");
+    StackTraceElement[] owner = new StackTraceElement[100];
+    Arrays.fill(owner, new StackTraceElement("example.Worker", "hold", "Private.java", 42));
+    var cause = new CrashReportSpooler.Cause("example.WindowLock", owner);
+    spooler.spoolStrictMode("a.B", 1, owner, null, null, cause);
+
+    var report = spooledJson(dir.toPath());
+    assertEquals("example.WindowLock", report.get("cause_class").getAsString());
+    var frames = report.getAsJsonArray("cause_frames");
+    assertEquals(64, frames.size());
+    var frame = frames.get(0).getAsJsonObject();
+    assertEquals(Set.of("class", "method", "line"), frame.keySet());
+    assertEquals("example.Worker", frame.get("class").getAsString());
+    assertEquals("hold", frame.get("method").getAsString());
+    assertEquals(42, frame.get("line").getAsInt());
+    assertFalse(report.toString().contains("Private.java"));
   }
 
   @Test

@@ -7,13 +7,20 @@
 
 package com.frostwire.util;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.limegroup.gnutella.gui.CrashReportSpooler;
 import com.limegroup.gnutella.gui.StallCpu;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
+import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -1143,6 +1150,84 @@ class StrictEdtModeTest {
         }) {
       assertEquals("", StrictEdtMode.starvedTag(window(0), 0, tag, PAINT), tag);
     }
+  }
+
+  private static final class WindowLock {}
+
+  @Test
+  void reportsOnlyTheCurrentMonitor() throws InterruptedException {
+    var first = new WindowLock();
+    var second = new WindowLock();
+    var reachedSecond = new CountDownLatch(1);
+    Thread waiter =
+        new Thread(
+            () -> {
+              synchronized (first) {
+                reachedSecond.countDown();
+              }
+              synchronized (second) {
+                // Wait for the test to release the second monitor.
+              }
+            });
+    try {
+      synchronized (second) {
+        ThreadInfo blocked;
+        synchronized (first) {
+          waiter.start();
+          blocked = awaitBlocked(waiter);
+          var cause =
+              StrictEdtMode.lockCause(
+                  blocked,
+                  (ids, depth) -> {
+                    assertArrayEquals(
+                        new long[] {waiter.threadId(), Thread.currentThread().threadId()}, ids);
+                    assertEquals(CrashReportSpooler.MAX_FRAMES, depth);
+                    return ManagementFactory.getThreadMXBean().getThreadInfo(ids, depth);
+                  });
+          assertNotNull(cause);
+          assertEquals(WindowLock.class.getName(), cause.className());
+          assertTrue(
+              Arrays.stream(cause.stack())
+                  .anyMatch(f -> f.getMethodName().equals("reportsOnlyTheCurrentMonitor")));
+        }
+        assertTrue(reachedSecond.await(10, TimeUnit.SECONDS));
+        ThreadInfo current = awaitBlocked(waiter);
+        // Same owner and lock class, but the first wait has ended.
+        assertNull(StrictEdtMode.lockCause(blocked));
+        // A fresh read would match current, but the wait paired with the owner stack must match.
+        assertNull(
+            StrictEdtMode.lockCause(
+                current,
+                (ids, depth) -> {
+                  ThreadInfo owner =
+                      ManagementFactory.getThreadMXBean().getThreadInfo(ids[1], depth);
+                  return new ThreadInfo[] {blocked, owner};
+                }));
+      }
+    } finally {
+      waiter.join();
+    }
+  }
+
+  private static ThreadInfo awaitBlocked(Thread thread) {
+    var mx = ManagementFactory.getThreadMXBean();
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    do {
+      ThreadInfo info = mx.getThreadInfo(thread.threadId());
+      if (info != null
+          && info.getLockOwnerId() == Thread.currentThread().threadId()
+          && info.getThreadState() == Thread.State.BLOCKED) {
+        return info;
+      }
+      Thread.yield();
+    } while (System.nanoTime() < deadline);
+    throw new AssertionError("Thread did not block on the test monitor");
+  }
+
+  @Test
+  void aRunningThreadHasNoLockCause() {
+    var info = ManagementFactory.getThreadMXBean().getThreadInfo(Thread.currentThread().threadId());
+    assertNull(StrictEdtMode.lockCause(info));
   }
 
   /** Waiting for a synchronized lock looks like plain Java code, but its owner is ours to fix. */
