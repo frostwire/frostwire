@@ -4,6 +4,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:When FrostClick is off, FrostWire no longer sends it links you paste into search
    - fix:Stopping a video link search now stops the lookup too. It could keep other searches waiting for up to three minutes
    - fix:Distributed search finds more of what people behind a relay share. When they had several matches, often four or more, their whole answer could be too large for the relay and was lost. It takes effect as those people update
+   - fix:There's less repeated background traffic between FrostWire computers, and one that goes offline is less likely to hold up messages to the others
    - fix:FrostWire no longer runs out of memory soon after it starts when you have many torrents. The speed graph set aside about a third of a megabyte for each one, moving data or not; now it takes only what it needs, up to a limit for all of them (#1726)
    - fix:FrostWire no longer runs out of memory while it announces your shared torrents or adds a very large one, if they have a great many files. Answering other people's searches takes less memory too (#1726)
    - fix:FrostWire uses much less processor time and memory when you share many torrents. Every 30 seconds it used to look through all of them repeatedly to announce just a few (#1726)

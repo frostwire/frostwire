@@ -349,17 +349,77 @@ class RudpSessionManagerComprehensiveTest {
               0,
               RelayFrame.encode(f.peer.ed25519PubRaw(), new byte[32], 0, new byte[] {1})));
       assertEquals(1, f.manager.sessionCount());
-      assertTrue(f.drain().isEmpty());
+      assertEquals(1, f.take(RudpPacket.Type.DATA_ACK).ackThrough());
       f.receive(
           f.signed(
               RudpPacket.Type.RELAY,
-              1,
+              2,
               0,
               RelayFrame.encode(f.peer.ed25519PubRaw(), target, 1, new byte[] {1})));
       assertEquals(2, f.manager.sessionCount());
       assertEquals(2, f.manager.pendingCountForTest(next), "HELLO plus held relay response");
       f.take(RudpPacket.Type.HELLO);
+      assertEquals(2, f.take(RudpPacket.Type.DATA_ACK).ackThrough());
+    }
+  }
+
+  @Test
+  void relayWithoutForwardersDoesNotBlockFollowingData() throws Exception {
+    List<byte[]> delivered = new ArrayList<>();
+    try (RudpFixture f = new RudpFixture((pub, payload) -> delivered.add(payload), () -> 0L)) {
+      f.handshake();
+      byte[] frame = RelayFrame.encode(f.peer.ed25519PubRaw(), new byte[32], 1, new byte[] {1});
+      f.receive(f.signed(RudpPacket.Type.RELAY, 1, 0, frame));
       assertEquals(1, f.take(RudpPacket.Type.DATA_ACK).ackThrough());
+
+      byte[] data = {2};
+      f.receive(f.signed(RudpPacket.Type.DATA, 2, 0, data));
+      assertEquals(2, f.take(RudpPacket.Type.DATA_ACK).ackThrough());
+      assertEquals(1, delivered.size());
+      assertArrayEquals(data, delivered.get(0));
+    }
+  }
+
+  @Test
+  void relayAcknowledgesOverflowWhenTargetNeverAnswers() throws Exception {
+    checkFullRelayQueue(false);
+  }
+
+  @Test
+  void relayRefusesOverflowForConnectedTarget() throws Exception {
+    checkFullRelayQueue(true);
+  }
+
+  private static void checkFullRelayQueue(boolean connected) throws Exception {
+    try (RudpFixture sender = new RudpFixture((pub, payload) -> {}, () -> 0L)) {
+      sender.handshake();
+      RudpFixture target = new RudpFixture(sender, "127.0.0.2");
+      if (connected) {
+        target.handshake();
+      }
+      byte[] pub = target.peer.ed25519PubRaw();
+      assertTrue(
+          sender.registry.register(
+              new PeerRecord(
+                  pub,
+                  target.address.getHostString(),
+                  target.address.getPort(),
+                  IceBridgeConfig.Role.CLIENT,
+                  System.currentTimeMillis())));
+      byte[] frame = RelayFrame.encode(sender.peer.ed25519PubRaw(), pub, 1, new byte[] {1});
+      for (int seq = 1; seq <= RudpSession.MAX_PENDING_PACKETS + 1; seq++) {
+        sender.receive(sender.signed(RudpPacket.Type.RELAY, seq, 0, frame));
+        int ack = 0;
+        for (RudpPacketEnvelope envelope : sender.drain()) {
+          RudpPacket packet = envelope.packet();
+          if (packet.connectionId() == sender.cid && packet.type() == RudpPacket.Type.DATA_ACK) {
+            ack = packet.ackThrough();
+          }
+        }
+        assertEquals(connected && seq > RudpSession.MAX_PENDING_PACKETS ? 0 : seq, ack);
+      }
+      assertEquals(
+          RudpSession.MAX_PENDING_PACKETS, sender.manager.pendingCountForTest(target.address));
     }
   }
 

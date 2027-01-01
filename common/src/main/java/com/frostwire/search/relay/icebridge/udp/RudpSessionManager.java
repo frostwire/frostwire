@@ -40,11 +40,10 @@ import java.util.function.LongSupplier;
  * bounded/nonblocking; the built-in listener only reserves a queue slot. Netty writes are
  * nonblocking, never waited on here.
  *
- * <p>A transport ACK means bounded next-hop ownership, not application processing or HTTP recipient
- * delivery. New work is acknowledged only after admission; accepted duplicates are re-ACKed without
- * delivery. A flood is accepted when at least one next hop owns it (not a promise that every
- * candidate accepted it). Retry/assembly timeout terminates the entire association, never just an
- * ACKed prefix. End-to-end requests still need application deadlines and retry policy.
+ * <p>A transport ACK advances the sender's sequence even for an undeliverable relay frame. Accepted
+ * duplicates are re-ACKed without delivery. Retry/assembly timeout terminates the entire
+ * association, never just an ACKed prefix. End-to-end requests still need application deadlines and
+ * retry policy.
  */
 public final class RudpSessionManager {
   private static final Logger LOG = Logger.getLogger(RudpSessionManager.class);
@@ -527,12 +526,13 @@ public final class RudpSessionManager {
     return session != null && queueReliable(session, RudpPacket.Type.RELAY, frame);
   }
 
+  private static long reliableBytes(byte[] payload) {
+    return 2L * (payload.length + RudpPacket.HEADER_SIZE + RudpAuth.SIGNATURE_LENGTH);
+  }
+
   private boolean queueReliable(RudpSession session, RudpPacket.Type type, byte[] payload) {
     if (payload.length + RudpAuth.SIGNATURE_LENGTH > RudpPacket.MAX_WIRE_PAYLOAD
-        || !canQueue(
-            session,
-            1,
-            2L * (payload.length + RudpPacket.HEADER_SIZE + RudpAuth.SIGNATURE_LENGTH))) {
+        || !canQueue(session, 1, reliableBytes(payload))) {
       return false;
     }
     enqueue(
@@ -1125,30 +1125,39 @@ public final class RudpSessionManager {
       if (next == null) {
         next = connectSession(address, target);
       }
-      return next != null
-          && queueReliable(
-              next,
-              RudpPacket.Type.RELAY_RESPONSE,
-              ByteBuffer.allocate(32 + app.length).put(source).put(app).array());
+      if (next != null) {
+        byte[] response = ByteBuffer.allocate(32 + app.length).put(source).put(app).array();
+        if (queueReliable(next, RudpPacket.Type.RELAY_RESPONSE, response)) {
+          return true;
+        }
+        if (next.isAuthenticated() && canQueue(null, 1, reliableBytes(response))) {
+          return false;
+        }
+      }
+    } else if (frame.hopTtl() > 0) {
+      forward(target, app, frame.hopTtl() - 1, source);
     }
-    // TTL counts additional forwarding edges. A terminal recipient still
-    // accepts its own target at zero; non-target nodes never forward zero.
-    return frame.hopTtl() > 0 && forward(target, app, frame.hopTtl() - 1, sender.remotePub());
+    // ACK an undeliverable frame so retries don't block the sender's other targets.
+    return true;
   }
 
   private boolean forward(byte[] target, byte[] payload, int ttl, byte[] exclude) {
-    int accepted = 0;
-    int fanout = IceBridgeTopology.get().meshBroadcastFanout();
-    for (PeerRecord peer : registry.lookupForwarders(fanout)) {
-      if (Arrays.equals(peer.ed25519Pub(), identity.ed25519PubRaw())
-          || Arrays.equals(peer.ed25519Pub(), exclude)) {
+    boolean accepted = false;
+    int remaining = IceBridgeTopology.get().meshBroadcastFanout();
+    byte[] local = identity.ed25519PubRaw();
+    for (PeerRecord peer : registry.lookupForwarders(remaining + 2)) {
+      byte[] pub = peer.ed25519Pub();
+      if (Arrays.equals(pub, local) || Arrays.equals(pub, exclude)) {
         continue;
       }
       if (sendRelay(literalAddress(peer.host(), peer.rudpPort()), target, payload, ttl)) {
-        accepted++;
+        accepted = true;
+      }
+      if (--remaining == 0) {
+        break;
       }
     }
-    return accepted > 0;
+    return accepted;
   }
 
   private boolean notifyListener(byte[] source, byte[] payload) {
