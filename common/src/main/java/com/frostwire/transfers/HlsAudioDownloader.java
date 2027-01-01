@@ -4,6 +4,10 @@
  */
 package com.frostwire.transfers;
 
+import com.frostwire.mp4.Mp4Demuxer;
+import com.frostwire.mp4.Mp4Info;
+import com.frostwire.util.Logger;
+import com.frostwire.util.WholeFiles;
 import com.frostwire.util.http.HttpClient;
 import com.frostwire.util.http.HttpClient.ConnectionLostException;
 import com.frostwire.util.http.PersistentSave;
@@ -24,16 +28,23 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Saves finite, unencrypted SoundCloud fMP4 audio without transcoding. */
+/**
+ * Saves finite, unencrypted SoundCloud fMP4 audio without transcoding, as a regular M4A. The pieces
+ * one after another would play, but with the length of the first.
+ */
 public final class HlsAudioDownloader {
+  private static final Logger LOG = Logger.getLogger(HlsAudioDownloader.class);
   private static final long MAX_PLAYLIST_BYTES = 1024 * 1024;
   private static final long MAX_PART_BYTES = 64L * 1024 * 1024;
   private static final long MAX_AUDIO_BYTES = 512L * 1024 * 1024;
   private static final int MAX_PARTS = 10000;
   private static final int BUFFER_SIZE = 32768;
+  // Even a tiny trun can declare millions of samples using only fragment defaults.
+  private static final int MAX_SAMPLES = 2_000_000;
   private static final int MAX_BOXES = 10000;
   private static final int MAX_BOX_DEPTH = 12;
   private static final Pattern MAP = Pattern.compile("#EXT-X-MAP:URI=\"([^\"]+)\"");
@@ -63,10 +74,9 @@ public final class HlsAudioDownloader {
         return;
       }
       URI playlist = cdnUri(null, playlistUrl);
+      File directory = destination.getAbsoluteFile().getParentFile();
       List<URI> parts;
-      File scratch =
-          File.createTempFile(
-              "fw-hls-playlist-", ".tmp", destination.getAbsoluteFile().getParentFile());
+      File scratch = File.createTempFile("fw-hls-playlist-", ".tmp", directory);
       try {
         fetch(client, guard, playlist, scratch, MAX_PLAYLIST_BYTES, false);
         if (client.isCanceled()) {
@@ -76,6 +86,7 @@ public final class HlsAudioDownloader {
       } finally {
         deleteTemporary(scratch);
       }
+      FragmentCounts counts = new FragmentCounts();
       long total = 0;
       try (BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(destination))) {
         outputStarted = true;
@@ -85,9 +96,7 @@ public final class HlsAudioDownloader {
           if (client.isCanceled()) {
             return;
           }
-          scratch =
-              File.createTempFile(
-                  "fw-hls-part-", ".tmp", destination.getAbsoluteFile().getParentFile());
+          scratch = File.createTempFile("fw-hls-part-", ".tmp", directory);
           try {
             fetch(
                 client,
@@ -99,7 +108,7 @@ public final class HlsAudioDownloader {
             if (client.isCanceled()) {
               return;
             }
-            checkFragment(scratch, index == 0);
+            checkFragment(scratch, index == 0, counts);
             try (FileInputStream in = new FileInputStream(scratch)) {
               int n;
               while ((n = in.read(buffer)) != -1) {
@@ -118,12 +127,37 @@ public final class HlsAudioDownloader {
       if (client.isCanceled()) {
         return;
       }
+      scratch = File.createTempFile("fw-hls-", ".m4a.tmp", directory);
+      try {
+        Mp4Demuxer.audio(
+            destination,
+            scratch,
+            Mp4Info.audio(null, null, null, null),
+            count -> {
+              if (client.isCanceled()) {
+                throw new CancellationException();
+              }
+            });
+        if (client.isCanceled()) {
+          return;
+        }
+        WholeFiles.replace(scratch.toPath(), destination.toPath());
+      } catch (CancellationException canceled) {
+        return;
+      } catch (IOException | RuntimeException e) {
+        LOG.warn("Keeping the song as downloaded, its file could not be rebuilt: " + e, e);
+      } finally {
+        deleteTemporary(scratch);
+      }
+      if (client.isCanceled()) {
+        return;
+      }
       client.setListener(original);
       if (original != null) {
         original.onHeaders(
             client,
             Collections.singletonMap(
-                "Content-Length", Collections.singletonList(Long.toString(total))));
+                "Content-Length", Collections.singletonList(Long.toString(destination.length()))));
         if (client.isCanceled()) {
           return;
         }
@@ -265,14 +299,22 @@ public final class HlsAudioDownloader {
     return parts;
   }
 
-  private static void checkFragment(File file, boolean initialization) throws IOException {
+  private static final class FragmentCounts {
+    int boxes;
+    long samples;
+  }
+
+  private static void checkFragment(File file, boolean initialization, FragmentCounts counts)
+      throws IOException {
+    counts.boxes = 0;
     Set<String> all = new HashSet<>();
     try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
-      Set<String> roots = inspectBoxes(input, 0, input.length(), 0, new int[1], all);
+      Set<String> roots = inspectBoxes(input, 0, input.length(), 0, counts, all);
       boolean valid =
           initialization
               ? roots.contains("ftyp")
                   && roots.contains("moov")
+                  && all.contains("mvex")
                   && all.contains("trak")
                   && all.contains("mdhd")
                   && all.contains("hdlr")
@@ -293,14 +335,19 @@ public final class HlsAudioDownloader {
 
   // Validate bounded box structure, not codec contents; never allocate from declared box sizes.
   private static Set<String> inspectBoxes(
-      RandomAccessFile input, long start, long end, int depth, int[] count, Set<String> all)
+      RandomAccessFile input,
+      long start,
+      long end,
+      int depth,
+      FragmentCounts counts,
+      Set<String> all)
       throws IOException {
     if (depth > MAX_BOX_DEPTH) {
       throw new IOException("Excessive MP4 box depth");
     }
     Set<String> types = new HashSet<>();
     for (long position = start; position < end; ) {
-      if (end - position < 8 || ++count[0] > MAX_BOXES) {
+      if (end - position < 8 || ++counts.boxes > MAX_BOXES) {
         throw new IOException("Truncated or excessive MP4 boxes");
       }
       input.seek(position);
@@ -333,7 +380,7 @@ public final class HlsAudioDownloader {
         case "stbl":
         case "moof":
         case "traf":
-          inspectBoxes(input, payload, boxEnd, depth + 1, count, all);
+          inspectBoxes(input, payload, boxEnd, depth + 1, counts, all);
           break;
         case "stsd":
           if (size - header < 8) {
@@ -344,13 +391,13 @@ public final class HlsAudioDownloader {
           if (entries == 0 || entries > MAX_BOXES) {
             throw new IOException("Invalid MP4 sample description count");
           }
-          inspectBoxes(input, payload + 8, boxEnd, depth + 1, count, all);
+          inspectBoxes(input, payload + 8, boxEnd, depth + 1, counts, all);
           break;
         case "mp4a":
           if (size - header < 28) {
             throw new IOException("Truncated AAC sample entry");
           }
-          inspectBoxes(input, payload + 28, boxEnd, depth + 1, count, all);
+          inspectBoxes(input, payload + 28, boxEnd, depth + 1, counts, all);
           break;
         case "ftyp":
         case "mfhd":
@@ -358,6 +405,13 @@ public final class HlsAudioDownloader {
         case "trun":
           if (size - header < 8) {
             throw new IOException("Truncated MP4 metadata box");
+          }
+          if ("trun".equals(type)) {
+            input.seek(payload + 4);
+            counts.samples += input.readInt() & 0xffffffffL;
+            if (counts.samples > MAX_SAMPLES) {
+              throw new IOException("Excessive HLS sample count");
+            }
           }
           break;
         case "mdat":

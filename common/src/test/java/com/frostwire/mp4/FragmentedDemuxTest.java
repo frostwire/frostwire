@@ -19,13 +19,22 @@
 package com.frostwire.mp4;
 
 import static com.frostwire.TestUtil.getTestResource;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
 import java.util.LinkedList;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * @author gubatron
@@ -246,9 +255,9 @@ public class FragmentedDemuxTest {
   }
 
   @Test
-  public void testFragmented3() throws IOException {
+  public void testFragmented3(@TempDir File directory) throws IOException {
     File fIn = getTestResource("/com/frostwire/mp4/test_video.mp4");
-    File fOut = new File(System.getProperty("java.io.tmpdir"), "test_out_ref.mp4");
+    File fOut = new File(directory, "audio.m4a");
 
     Mp4Info tags = new Mp4Info();
     tags.compatibleBrands =
@@ -261,13 +270,14 @@ public class FragmentedDemuxTest {
     tags.jpg = null;
 
     Mp4Demuxer.audio(fIn, fOut, tags, null);
+    assertArrayEquals(sourceAudio(fIn), assertRegular(fOut, Box.smhd));
   }
 
   @Test
-  public void testFragmented4() throws IOException {
+  public void testFragmented4(@TempDir File directory) throws IOException {
     File fIn1 = getTestResource("/com/frostwire/mp4/test_video.mp4");
     File fIn2 = getTestResource("/com/frostwire/mp4/test_audio.m4a");
-    File fOut = new File(System.getProperty("java.io.tmpdir"), "test_out.mp4");
+    File fOut = new File(directory, "mux.mp4");
 
     Mp4Info tags = new Mp4Info();
     tags.compatibleBrands =
@@ -280,5 +290,92 @@ public class FragmentedDemuxTest {
     tags.jpg = null;
 
     Mp4Demuxer.muxFragments(fIn1, fIn2, fOut, tags, null);
+    assertRegular(fOut, Box.vmhd, Box.smhd);
+  }
+
+  private static LinkedList<Box> readBoxes(File file) throws IOException {
+    LinkedList<Box> boxes = new LinkedList<>();
+    try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
+      IsoMedia.read(
+          new InputChannel(in.getChannel()),
+          ByteBuffer.allocate(100 * 1024),
+          box -> {
+            if (box.parent == null) {
+              boxes.add(box);
+            }
+            return true;
+          });
+    }
+    return boxes;
+  }
+
+  private static byte[] sourceAudio(File file) throws IOException {
+    // In test_video.mp4 track 2 is audio, with explicit sizes and moof-relative offsets.
+    byte[] bytes = Files.readAllBytes(file.toPath());
+    ByteArrayOutputStream audio = new ByteArrayOutputStream();
+    int position = 0;
+    for (Box box : readBoxes(file)) {
+      for (TrackFragmentBox traf : box.<TrackFragmentBox>find(Box.traf)) {
+        TrackFragmentHeaderBox header = traf.findFirst(Box.tfhd);
+        if (header.track_ID == 2) {
+          for (TrackRunBox run : traf.<TrackRunBox>find(Box.trun)) {
+            int offset = position + run.data_offset;
+            for (TrackRunBox.Entry sample : run.entries) {
+              audio.write(bytes, offset, sample.sample_size);
+              offset += sample.sample_size;
+            }
+          }
+        }
+      }
+      position += box.size;
+    }
+    return audio.toByteArray();
+  }
+
+  private static byte[] assertRegular(File file, int... kinds) throws IOException {
+    LinkedList<Box> boxes = readBoxes(file);
+    assertNull(Box.findFirst(boxes, Box.moof));
+    assertNull(Box.findFirst(boxes, Box.mvex));
+    assertNull(Box.findFirst(boxes, Box.sidx));
+    LinkedList<TrackBox> tracks = Box.find(boxes, Box.trak);
+    assertEquals(kinds.length, tracks.size());
+    MediaDataBox mdat = Box.findFirst(boxes, Box.mdat);
+    assertSame(mdat, boxes.getLast());
+    byte[] bytes = Files.readAllBytes(file.toPath());
+    long start = bytes.length - mdat.length();
+    ByteArrayOutputStream samples = new ByteArrayOutputStream();
+    for (int t = 0; t < kinds.length; t++) {
+      TrackBox track = tracks.get(t);
+      assertNotNull(track.findFirst(kinds[t]));
+      MediaHeaderBox mdhd = track.findFirst(Box.mdhd);
+      TimeToSampleBox times = track.findFirst(Box.stts);
+      long duration = 0;
+      int count = 0;
+      for (TimeToSampleBox.Entry entry : times.entries) {
+        duration += (long) entry.sample_count * entry.sample_delta;
+        count += entry.sample_count;
+      }
+      assertTrue(duration > 0);
+      assertEquals(duration, mdhd.duration);
+      SampleSizeBox sizes = track.findFirst(Box.stsz);
+      SampleToChunkBox chunks = track.findFirst(Box.stsc);
+      ChunkOffsetBox offsets = track.findFirst(Box.stco);
+      assertEquals(count, sizes.sample_count);
+      assertEquals(offsets.entry_count, chunks.entry_count);
+      int sample = 0;
+      for (int i = 0; i < offsets.entry_count; i++) {
+        assertEquals(i + 1, chunks.entries[i].first_chunk);
+        int offset = offsets.entries[i].chunk_offset;
+        for (int j = 0; j < chunks.entries[i].samples_per_chunk; j++) {
+          int size = sizes.entries[sample++].entry_size;
+          assertTrue(size > 0 && offset >= start && offset <= bytes.length - size);
+          samples.write(bytes, offset, size);
+          offset += size;
+        }
+      }
+      assertEquals(count, sample);
+    }
+    assertEquals(mdat.length(), samples.size());
+    return samples.toByteArray();
   }
 }

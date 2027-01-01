@@ -41,30 +41,152 @@ class HlsAudioDownloaderTest {
   @TempDir Path directory;
 
   @Test
-  void assemblesFragmentBoxesInOrderAndCompletesOnlyOnceAfterClosingOutput() {
+  void savesRegularAudioInOrderAndCompletesOnlyOnceAfterClosingOutput() throws IOException {
     FakeClient fake = fixture(PLAYLIST);
     File destination = directory.resolve("audio.m4a").toFile();
     fake.events.destination = destination;
-    org.junit.jupiter.api.Assertions.assertDoesNotThrow(
-        () -> HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination));
+    HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination);
     byte[] expected =
         concat(
             fake.responses.get(BASE + "init.mp4"),
             fake.responses.get(BASE + "seg1.m4s"),
             fake.responses.get(BASE + "seg2.m4s"));
-    org.junit.jupiter.api.Assertions.assertDoesNotThrow(
-        () -> assertArrayEquals(expected, Files.readAllBytes(destination.toPath())));
+    assertRegularAudio(destination);
     assertArrayEquals(expected, fake.events.data.toByteArray());
     assertEquals(
         Arrays.asList(PLAYLIST_URL, BASE + "init.mp4", BASE + "seg1.m4s", BASE + "seg2.m4s"),
         fake.requests);
     assertEquals(1, fake.events.complete);
     assertEquals(1, fake.events.headers);
-    assertEquals(Long.toString(expected.length), fake.events.contentLength);
-    assertEquals(expected.length, fake.events.lengthAtCompletion);
+    assertEquals(Long.toString(destination.length()), fake.events.contentLength);
+    assertEquals(destination.length(), fake.events.lengthAtCompletion);
     assertEquals(0, fake.events.cancel);
     assertEquals(0, fake.events.errors);
     assertSame(fake.events, fake.listener);
+    assertOnlyDestination(destination);
+  }
+
+  private static void assertRegularAudio(File destination) throws IOException {
+    ByteBuffer file = ByteBuffer.wrap(Files.readAllBytes(destination.toPath()));
+    for (int pos = 0; pos < file.limit(); pos += file.getInt(pos)) {
+      assertTrue(file.getInt(pos) >= 8);
+      int type = file.getInt(pos + 4);
+      assertFalse(type == fourcc("moof") || type == fourcc("sidx"));
+    }
+    ByteBuffer movie = payload(file, "moov");
+    ByteBuffer track = payload(movie, "trak");
+    ByteBuffer media = payload(track, "mdia");
+    assertEquals(2560, payload(media, "mdhd").getInt(16));
+    assertEquals(46, payload(movie, "mvhd").getInt(16));
+    assertEquals(46, payload(track, "tkhd").getInt(20)); // without the 512 skipped at the start
+    assertEquals(
+        ByteBuffer.wrap(ints(0, 1, 46, 512, 0x10000)), payload(payload(track, "edts"), "elst"));
+    ByteBuffer table = payload(payload(media, "minf"), "stbl");
+    assertEquals(ByteBuffer.wrap(ints(0, 2, 2, 1024, 1, 512)), payload(table, "stts"));
+    assertEquals(ByteBuffer.wrap(ints(0, 0, 3, 2, 2, 1)), payload(table, "stsz"));
+    assertEquals(ByteBuffer.wrap(ints(0, 2, 1, 2, 1, 2, 1, 1)), payload(table, "stsc"));
+    ByteBuffer offsets = payload(table, "stco");
+    assertEquals(2, offsets.getInt(4));
+    assertEquals(offsets.getInt(8) + 4, offsets.getInt(12));
+    ByteBuffer audio = payload(file, "mdat");
+    assertEquals(audio.arrayOffset(), offsets.getInt(8));
+    assertEquals(ByteBuffer.wrap(new byte[] {5, 6, 7, 8, 9}), audio);
+  }
+
+  private static ByteBuffer payload(ByteBuffer boxes, String type) {
+    ByteBuffer input = boxes.duplicate();
+    while (input.hasRemaining()) {
+      int end = input.position() + input.getInt();
+      if (input.getInt() == fourcc(type)) {
+        input.limit(end);
+        return input.slice();
+      }
+      input.position(end);
+    }
+    throw new AssertionError("Missing " + type);
+  }
+
+  @Test
+  void copiesBothRunsFromPaddedMedia() throws IOException {
+    FakeClient fake = fixture(PLAYLIST);
+    // 112-byte moof, 8-byte mdat header, three padding bytes. Run two follows run one.
+    byte[] fragment =
+        movieFragment(
+            0,
+            ints(0x20000, 1),
+            box("trun", ints(0x201, 1, 123, 2)),
+            box("trun", ints(0x200, 1, 2)));
+    fake.responses.put(
+        BASE + "seg1.m4s", concat(fragment, box("mdat", new byte[] {0, 0, 0, 5, 6, 7, 8})));
+    File destination = directory.resolve("audio.m4a").toFile();
+    HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination);
+
+    ByteBuffer file = ByteBuffer.wrap(Files.readAllBytes(destination.toPath()));
+    ByteBuffer audio = payload(file, "mdat");
+    assertEquals(ByteBuffer.wrap(new byte[] {5, 6, 7, 8, 9}), audio);
+    ByteBuffer media = payload(payload(payload(file, "moov"), "trak"), "mdia");
+    assertEquals(2560, payload(media, "mdhd").getInt(16));
+    ByteBuffer table = payload(payload(media, "minf"), "stbl");
+    int start = audio.arrayOffset();
+    assertEquals(ByteBuffer.wrap(ints(0, 3, start, start + 2, start + 4)), payload(table, "stco"));
+    assertEquals(ByteBuffer.wrap(ints(0, 0, 3, 2, 2, 1)), payload(table, "stsz"));
+  }
+
+  @Test
+  void sizesHeaderForSamplesWithDefaultSize() throws IOException {
+    FakeClient fake = fixture(PLAYLIST);
+    int count = 30_000;
+    byte[] fragment = movieFragment(0, ints(0x20010, 1, 1), box("trun", ints(1, count, 100)));
+    fake.responses.put(BASE + "seg1.m4s", concat(fragment, box("mdat", new byte[count])));
+    File destination = directory.resolve("audio.m4a").toFile();
+    HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination);
+
+    ByteBuffer file = ByteBuffer.wrap(Files.readAllBytes(destination.toPath()));
+    ByteBuffer media = payload(payload(payload(file, "moov"), "trak"), "mdia");
+    ByteBuffer table = payload(payload(media, "minf"), "stbl");
+    assertEquals(count + 1, payload(table, "stsz").getInt(8));
+    assertEquals(payload(file, "mdat").arrayOffset() + count, payload(table, "stco").getInt(12));
+  }
+
+  @Test
+  void rebuildsASongWithTrailingMetadata() throws IOException {
+    FakeClient fake = fixture(PLAYLIST);
+    byte[] tail = concat(box("free", ints(0)), box("mfra", box("mfro", ints(0, 24))));
+    fake.responses.put(BASE + "seg2.m4s", concat(lastSegment(1), tail));
+    File destination = directory.resolve("audio.m4a").toFile();
+    HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination);
+    assertRegularAudio(destination);
+  }
+
+  @Test
+  void cancelDuringRemuxRemovesBothFiles() throws IOException {
+    FakeClient fake = fixture(PLAYLIST);
+    // The second fragment would fail if cancellation were checked only after the remux.
+    fake.responses.put(BASE + "seg2.m4s", lastSegment(3));
+    fake.cancelDuringRemux = directory.toFile();
+    File destination = directory.resolve("audio.m4a").toFile();
+
+    HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination);
+
+    assertEquals(1, fake.events.cancel);
+    assertEquals(0, fake.events.headers);
+    assertEquals(0, fake.events.complete);
+    assertEquals(0, fake.events.errors);
+    assertSame(fake.events, fake.listener);
+    assertDirectoryEmpty();
+  }
+
+  @Test
+  void aSongThatCannotBeRebuiltIsKeptAsDownloaded() throws IOException {
+    FakeClient fake = fixture(PLAYLIST);
+    fake.responses.put(BASE + "seg2.m4s", lastSegment(3));
+    File destination = directory.resolve("audio.m4a").toFile();
+
+    HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination);
+
+    assertArrayEquals(fake.events.data.toByteArray(), Files.readAllBytes(destination.toPath()));
+    assertEquals(1, fake.events.complete);
+    assertEquals(0, fake.events.errors);
     assertOnlyDestination(destination);
   }
 
@@ -284,7 +406,7 @@ class HlsAudioDownloaderTest {
             fake.responses.get(BASE + "init.mp4"),
             fake.responses.get(BASE + "seg1.m4s"),
             fake.responses.get(BASE + "seg2.m4s"));
-    assertArrayEquals(expected, Files.readAllBytes(destination.toPath()));
+    assertRegularAudio(destination);
     assertArrayEquals(expected, fake.events.data.toByteArray(), "progress is not counted twice");
     assertEquals(
         Arrays.asList(
@@ -348,13 +470,14 @@ class HlsAudioDownloaderTest {
     FakeClient valid = fixture(PLAYLIST);
     byte[] oversized = Arrays.copyOf(valid.responses.get(BASE + "seg1.m4s"), 8);
     ByteBuffer.wrap(oversized).putInt(10000);
+    byte[] fragment = movieFragment(0, ints(0, 1));
     for (byte[] media :
         Arrays.asList(
             box("moof", new byte[0]),
-            concat(movieFragment(), box("mdat", new byte[0])),
-            movieFragment(),
+            concat(fragment, box("mdat", new byte[0])),
+            fragment,
             oversized,
-            concat(movieFragment(), box("mdat", new byte[] {1}), new byte[] {0}))) {
+            concat(fragment, box("mdat", new byte[] {1}), new byte[] {0}))) {
       FakeClient fake = fixture(PLAYLIST);
       fake.responses.put(BASE + "seg1.m4s", media);
       File destination = directory.resolve("audio.m4a").toFile();
@@ -368,6 +491,17 @@ class HlsAudioDownloaderTest {
     File destination = directory.resolve("audio.m4a").toFile();
     assertThrows(
         IOException.class, () -> HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination));
+    assertFailure(fake, destination);
+  }
+
+  @Test
+  void rejectsExcessiveSampleCountsBeforeDownloadingMoreParts() {
+    FakeClient fake = fixture(PLAYLIST);
+    fake.responses.put(BASE + "seg1.m4s", segment(0, ints(0, Integer.MAX_VALUE), new byte[] {1}));
+    File destination = directory.resolve("audio.m4a").toFile();
+    assertThrows(
+        IOException.class, () -> HlsAudioDownloader.save(fake.client, PLAYLIST_URL, destination));
+    assertFalse(fake.requests.contains(BASE + "seg2.m4s"));
     assertFailure(fake, destination);
   }
 
@@ -480,39 +614,79 @@ class HlsAudioDownloaderTest {
   private static FakeClient fixture(String playlist) {
     FakeClient fake = new FakeClient();
     fake.responses.put(PLAYLIST_URL, playlist.getBytes(StandardCharsets.UTF_8));
-    // ISO BMFF box fixtures exercise byte-preserving assembly, not codec decoding.
     byte[] description =
         box(
             "stsd",
             concat(
-                new byte[4],
-                new byte[] {0, 0, 0, 1},
-                box("mp4a", concat(new byte[28], box("esds", new byte[4])))));
-    byte[] track =
+                ints(0, 1), box("mp4a", concat(new byte[28], box("esds", ints(0, 0x12100000))))));
+    byte[] table =
         box(
-            "trak",
-            box(
-                "mdia",
-                concat(
-                    box("mdhd", new byte[20]),
-                    box("hdlr", new byte[20]),
-                    box("minf", box("stbl", description)))));
+            "stbl",
+            concat(
+                description,
+                box("stts", ints(0, 0)),
+                box("stsc", ints(0, 0)),
+                box("stsz", ints(0, 0, 0)),
+                box("stco", ints(0, 0))));
+    byte[] media =
+        box(
+            "mdia",
+            concat(
+                box("mdhd", ints(0, 0, 0, 44100, 0, 0)),
+                box("hdlr", ints(0, 0, fourcc("soun"), 0, 0, 0)),
+                box("minf", concat(box("smhd", new byte[8]), table))));
+    // Zero means "to the end" in a fragmented file, and "nothing" in a regular one.
+    byte[] edits = box("edts", box("elst", ints(0, 1, 0, 512, 0x10000)));
+    byte[] track =
+        box("trak", concat(box("tkhd", concat(ints(3, 0, 0, 1), new byte[68])), edits, media));
+    byte[] movie = box("mvhd", concat(ints(0, 0, 0, 1000), new byte[84]));
+    byte[] defaults = box("mvex", box("trex", ints(0, 1, 1, 1024, 0, 0)));
     fake.responses.put(
         BASE + "init.mp4",
-        concat(
-            box("ftyp", concat("M4A ".getBytes(StandardCharsets.US_ASCII), new byte[4])),
-            box("moov", track)));
-    fake.responses.put(BASE + "seg1.m4s", concat(movieFragment(), box("mdat", new byte[] {5, 6})));
-    fake.responses.put(BASE + "seg2.m4s", concat(movieFragment(), box("mdat", new byte[] {9, 10})));
+        concat(box("ftyp", ints(fourcc("M4A "), 0)), box("moov", concat(movie, track, defaults))));
+    // Both truns point past the 96-byte moof and the 8-byte mdat header.
+    fake.responses.put(
+        BASE + "seg1.m4s", segment(0, ints(0x201, 2, 104, 2, 2), new byte[] {5, 6, 7, 8}));
+    fake.responses.put(BASE + "seg2.m4s", lastSegment(1));
     return fake;
   }
 
-  private static byte[] movieFragment() {
+  private static byte[] lastSegment(int declaredSize) {
+    return segment(2048, ints(0x301, 1, 104, 512, declaredSize), new byte[] {9});
+  }
+
+  private static byte[] segment(int time, byte[] run, byte[] audio) {
+    byte[] fragment = concat(movieFragment(time, run), box("mdat", audio));
+    return concat(
+        box("styp", ints(fourcc("msdh"), 0)),
+        box("sidx", ints(0, 1, 44100, time, 0, 1, fragment.length, time == 0 ? 2048 : 512, 0)),
+        fragment);
+  }
+
+  private static byte[] movieFragment(int time, byte[] run) {
+    return movieFragment(time, ints(0x20000, 1), box("trun", run));
+  }
+
+  private static byte[] movieFragment(int time, byte[] header, byte[]... runs) {
     return box(
         "moof",
         concat(
-            box("mfhd", new byte[8]),
-            box("traf", concat(box("tfhd", new byte[8]), box("trun", new byte[8])))));
+            box("mfhd", ints(0, time == 0 ? 1 : 2)),
+            box(
+                "traf",
+                concat(box("tfhd", header), box("tfdt", ints(1 << 24, 0, time)), concat(runs)))));
+  }
+
+  private static int fourcc(String value) {
+    return ByteBuffer.wrap(value.getBytes(StandardCharsets.US_ASCII)).getInt();
+  }
+
+  private static byte[] ints(int... values) {
+    ByteBuffer buffer = ByteBuffer.allocate(values.length * 4);
+    for (int value : values) {
+      buffer.putInt(value);
+    }
+    return buffer.array();
   }
 
   private static byte[] box(String type, byte[] payload) {
@@ -591,6 +765,7 @@ class HlsAudioDownloaderTest {
     private HttpClient.HttpClientListener listener = events;
     private boolean canceled;
     private String failUrl;
+    private File cancelDuringRemux;
 
     /** How many of the next requests for an address lose the connection halfway. */
     private final Map<String, Integer> losses = new HashMap<>();
@@ -611,6 +786,13 @@ class HlsAudioDownloaderTest {
                       listener = (HttpClient.HttpClientListener) args[0];
                       return null;
                     case "isCanceled":
+                      if (cancelDuringRemux != null) {
+                        for (File file : cancelDuringRemux.listFiles()) {
+                          if (file.getName().endsWith(".m4a.tmp") && file.length() > 0) {
+                            canceled = true;
+                          }
+                        }
+                      }
                       return canceled;
                     case "cancel":
                       canceled = true;
