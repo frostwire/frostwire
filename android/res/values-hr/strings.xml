@@ -757,5 +757,5 @@
     <string name="daily_data_limit_download_not_started">Dosegnuto dnevno ograničenje podataka. Preuzimanje nije započelo; pokušajte ponovno nakon ponoći ili povećajte ograničenje u Postavkama.</string>
     <string name="daily_data_limit_resume_after_midnight">Dosegnuto dnevno ograničenje podataka. Ovaj prijenos nastavit će se nakon ponoći ili kada povećate ograničenje u Postavkama.</string>
     <string name="icebase_title">Šalji izvješća servisu Icebase</string>
-    <string name="icebase_summary">Izvješća opisuju rušenja i zamrzavanja aplikacije te razloge zbog kojih ju je Android zaustavio. Sadrže nasumičan broj za svaku sesiju, mjesta u kodu, verzije aplikacije i sustava, broj procesora i veličinu memorije. Ne sadrže imena, datoteke, pretraživanja ni adrese. Dok radi, aplikacija redovito šalje kratku poruku.</string>
+    <string name="icebase_summary">Izvješća opisuju rušenja i zamrzavanja aplikacije te razloge zbog kojih ju je Android zaustavio. Sadrže nasumičan broj za svaku sesiju, mjesta u kodu, verzije aplikacije i sustava, broj procesora, veličinu memorije i podatak o tome koliko je dugo aplikacija radila. Ne sadrže imena, datoteke, pretraživanja ni adrese. Dok radi, aplikacija redovito šalje kratku poruku s brojem sesije i brojem rušenja i zamrzavanja aplikacije.</string>
 </resources>

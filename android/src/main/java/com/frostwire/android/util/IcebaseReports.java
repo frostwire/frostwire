@@ -79,7 +79,7 @@ public final class IcebaseReports {
           });
       Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
       adapter.enabled(settings.getBoolean(key)).install();
-      // In 1.2.0 the newly registered handler is also the activity counter. Replay starts missed
+      // The newly registered handler is also the activity counter. Replay starts missed
       // during configuration on the lifecycle thread. The adapter only counts, never reads the
       // Activity.
       Thread.UncaughtExceptionHandler handler = Thread.getDefaultUncaughtExceptionHandler();

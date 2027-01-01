@@ -757,5 +757,5 @@
     <string name="daily_data_limit_download_not_started">Denní limit dat byl dosažen. Stahování nezačalo; zkuste to znovu po půlnoci nebo zvyšte limit v Nastavení.</string>
     <string name="daily_data_limit_resume_after_midnight">Denní limit dat byl dosažen. Tento přenos bude pokračovat po půlnoci nebo až zvýšíte limit v Nastavení.</string>
     <string name="icebase_title">Odesílat hlášení do Icebase</string>
-    <string name="icebase_summary">Hlášení obsahují údaje o pádech a zamrznutí aplikace, důvody, proč ji Android ukončil, a náhodné číslo pro každou relaci. Uvádějí místa v kódu, verze aplikace a systému, počet procesorů a velikost paměti. Neobsahují jména, soubory, hledané výrazy ani adresy. Za běhu aplikace pravidelně odesílá krátkou zprávu.</string>
+    <string name="icebase_summary">Hlášení obsahují údaje o pádech a zamrznutí aplikace, důvody, proč ji Android ukončil, a náhodné číslo pro každou relaci. Uvádějí místa v kódu, verze aplikace a systému, počet procesorů, velikost paměti a dobu, po kterou aplikace běžela. Neobsahují jména, soubory, hledané výrazy ani adresy. Za běhu aplikace pravidelně odesílá krátkou zprávu s číslem relace a počtem pádů a zamrznutí.</string>
 </resources>

@@ -757,5 +757,5 @@
     <string name="daily_data_limit_download_not_started">일일 데이터 한도에 도달했습니다. 다운로드가 시작되지 않았습니다. 자정 이후에 다시 시도하거나 설정에서 한도를 늘리세요.</string>
     <string name="daily_data_limit_resume_after_midnight">일일 데이터 한도에 도달했습니다. 이 전송은 자정 이후 또는 설정에서 한도를 늘리면 다시 시작됩니다.</string>
     <string name="icebase_title">Icebase에 보고서 보내기</string>
-    <string name="icebase_summary">보고서에는 앱이 비정상 종료되거나 멈춘 정보, Android가 앱을 중지한 이유, 세션별 임의 번호, 코드 내 위치, 앱 및 시스템 버전, 프로세서 수와 메모리 용량이 포함됩니다. 이름, 파일, 검색 내용, 주소는 포함되지 않습니다. 앱이 실행되는 동안 주기적으로 짧은 메시지를 보냅니다.</string>
+    <string name="icebase_summary">보고서에는 앱이 비정상 종료되거나 멈춘 정보, Android가 앱을 중지한 이유, 세션별 임의 번호, 코드 내 위치, 앱 및 시스템 버전, 프로세서 수, 메모리 용량, 앱 실행 후 경과 시간이 포함됩니다. 이름, 파일, 검색 내용, 주소는 포함되지 않습니다. 앱이 실행되는 동안 주기적으로 세션 번호와 비정상 종료 및 멈춤 횟수가 담긴 짧은 메시지를 보냅니다.</string>
 </resources>
