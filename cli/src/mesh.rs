@@ -26,7 +26,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
-    net::{Ipv4Addr, SocketAddr},
+    net::{Ipv4Addr, SocketAddr, ToSocketAddrs},
     path::PathBuf,
     sync::{Arc, Mutex, RwLock, Weak},
     time::{Duration, Instant},
@@ -589,6 +589,29 @@ fn queue_candidates(
     queued
 }
 
+// Resolve once, as Rendezvous::bootstrap does, but retain the names for diagnostics.
+// A failed lookup must not prevent trying the other router.
+fn public_bootstrap(
+    dht: &icebridge::dht::Rendezvous,
+    answers: &mut Vec<(&'static str, SocketAddr)>,
+) -> std::io::Result<()> {
+    let mut error = std::io::ErrorKind::InvalidInput;
+    for router in [
+        ("router.bittorrent.com", 6881),
+        ("dht.libtorrent.org", 25401),
+    ] {
+        match router.to_socket_addrs() {
+            Ok(addrs) => answers.extend(addrs.map(|addr| (router.0, addr))),
+            Err(e) => error = e.kind(),
+        }
+    }
+    if answers.is_empty() {
+        return Err(error.into());
+    }
+    dht.bootstrap_endpoints(answers.iter().map(|&(_, addr)| addr).collect())
+        .map_err(std::io::Error::other)
+}
+
 fn discover(
     weak: &Weak<Handle>,
     port: u16,
@@ -629,19 +652,21 @@ fn discover(
         status().last_error = None;
         if dht.routing_nodes().unwrap_or_default() == 0 {
             status().phase = "bootstrapping".into();
+            let mut answers = Vec::new();
             let error = if let Some(router) = bootstrap {
                 dht.bootstrap_endpoints(vec![router])
                     .err()
                     .map(|e| e.to_string())
             } else {
-                dht.bootstrap(&["router.bittorrent.com:6881", "dht.libtorrent.org:25401"])
+                public_bootstrap(&dht, &mut answers)
                     .err()
                     .map(|e| e.kind().to_string())
             };
             let nodes = dht.routing_nodes();
             let mut state = status();
             state.routing_nodes = nodes;
-            state.last_error = error.map(|e| format!("bootstrap: {e}"));
+            state.last_error = crate::icebridge::bootstrap_hint(nodes, &answers)
+                .or_else(|| error.map(|e| format!("bootstrap: {e}")));
             if nodes == Some(0) && state.last_error.is_none() {
                 state.last_error = Some("bootstrap returned no routing nodes".into());
             }

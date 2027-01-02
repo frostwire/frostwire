@@ -29,6 +29,7 @@ use icebridge::identity::{leading_zero_bits, node_id_of};
 use icebridge::identity_file::IdentityFile;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 /// The proof-of-work bits FrostWire requires of an identity.
@@ -238,6 +239,30 @@ impl Situation {
             None
         }
     }
+}
+
+// RFC 2544 reserves 198.18.0.0/15 for benchmarking. Some proxies use it for fake IPs.
+fn is_placeholder(ip: IpAddr) -> bool {
+    matches!(ip.to_canonical(), IpAddr::V4(v4) if matches!(v4.octets(), [198, 18 | 19, ..]))
+}
+
+/// Explain an empty public bootstrap using the DNS answers sent to the DHT.
+///
+/// ```
+/// use frostwire::icebridge::bootstrap_hint;
+/// let answers = [("router.bittorrent.com", "198.18.0.1:6881".parse().unwrap())];
+/// assert!(bootstrap_hint(Some(0), &answers).is_some());
+/// ```
+#[must_use]
+pub fn bootstrap_hint(nodes: Option<usize>, answers: &[(&str, SocketAddr)]) -> Option<String> {
+    if nodes != Some(0) {
+        return None;
+    }
+    let (host, addr) = answers.iter().find(|(_, addr)| is_placeholder(addr.ip()))?;
+    let ip = addr.ip().to_canonical();
+    Some(format!(
+        "DNS returned the placeholder address {ip} for {host}, which can prevent DHT discovery (see `fw skill`)."
+    ))
 }
 
 /// The private bootstrap [`BOOTSTRAP_ENV`] names, when it is a loopback IPv4 address.

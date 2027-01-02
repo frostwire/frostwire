@@ -1,4 +1,6 @@
 UNRELEASED 0.1.6
+ - fix: fw icebridge status flags placeholder DNS answers when bootstrap finds no routing nodes. fw skill explains how to fix the resolver.
+ - update: fw help, fw --help and fw -h direct AI agents to fw skill first for this version's instructions and best practices.
  - fix: fw search puts torrents matching every query word first and ignores stale or undated seed counts from TorrentDownload.
 
 0.1.5 2026-12-31

@@ -87,6 +87,28 @@ fw --json search --engine icebridge stems
 
 Check the returned hash against the publisher's record. A signed answer identifies the responding peer. It cannot establish file safety. `fw icebridge share` lists a public v1 or hybrid torrent by hand. Seeding supplies its bytes. Withdraw a listing with `fw icebridge unshare` and its full v1 hash. Stopping IceBridge clears the local index.
 
+## When the DHT finds nobody
+
+If `fw --json status` shows zero `data.engine.dht_nodes` and `fw --json icebridge status` shows zero `data.dht.routing_nodes` and `data.peers`, read `data.dht.last_error`. Check the system resolver on your platform.
+
+- Linux — `getent hosts router.bittorrent.com`
+- macOS — `dscacheutil -q host -a name router.bittorrent.com`
+- PowerShell — `Resolve-DnsName router.bittorrent.com`
+
+An answer in `198.18.x.x` or `198.19.x.x` is a placeholder. If you get a different answer, stop here and investigate another cause, such as blocked UDP.
+
+In the proxy or tunnel settings, exclude `router.bittorrent.com` and `dht.libtorrent.org` from fake IP answers, or let the system use another resolver.
+
+**Temporary workaround only with explicit consent.** A placeholder usually means a proxy carries this computer's traffic. Using real addresses can bypass it and expose the computer's own IP address to peers and the DHT. Editing `/etc/hosts` requires administrator rights and affects every program. Explain both risks and get an explicit yes before proceeding. Never use this workaround with VPN-Drop protection on or if the person relies on the proxy for privacy.
+
+Fetch fresh A records over DNS over HTTPS. Run this once as shown and again with `dht.libtorrent.org` in place of `router.bittorrent.com`.
+
+```text
+curl -s -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=router.bittorrent.com&type=A'
+```
+
+Never copy addresses from a document. They change. In `/etc/hosts`, add each fresh address followed by a space and its hostname, one pair per line, marked with `# temporary DHT bootstrap`. Run `fw stop` then `fw start`: running transfers pause and go on by themselves. After a minute, check both node counts again. Remove the marked lines once the resolver is fixed.
+
 ## Choose the transfer network
 
 Mixed mode permits clearnet and I2P peers. Choose `--network clearnet` or `--network i2p` to restrict a transfer. For I2P only, use a local torrent with an I2P tracker or obtain the publisher's I2P announce URL separately. IceBridge returns a hash-only magnet, and I2P-only transfers cannot discover peers via the clearnet DHT. Without an I2P tracker of its own, an I2P-only transfer that is not private is announced to the open tracker `opentracker.dg2.i2p` (`fallback: true` in `fw --json trackers`); it finds only peers that announce there too.
