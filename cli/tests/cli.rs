@@ -20,6 +20,19 @@ fn fw() -> Command {
 const SUPPORT: &str = "Support development: https://www.frostwire.com/give";
 
 #[test]
+fn root_help_points_agents_to_the_installed_guide_first() {
+    let first =
+        "AI agents: run `fw skill` first for this version's full instructions and best practices.";
+    for arg in ["help", "--help", "-h"] {
+        let out = fw().arg(arg).assert().success();
+        let text = String::from_utf8_lossy(&out.get_output().stdout);
+        assert_eq!(text.lines().next(), Some(first), "{arg}");
+        assert_eq!(text.matches(first).count(), 1);
+        assert!(text.contains("FrostWire for the command line"));
+    }
+}
+
+#[test]
 fn help_lists_every_command_with_examples() {
     let out = fw().arg("--help").assert().success();
     let text = String::from_utf8_lossy(&out.get_output().stdout).to_string();

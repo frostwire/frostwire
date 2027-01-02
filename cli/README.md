@@ -287,6 +287,12 @@ the chosen magnet to `fw download "$MAGNET" --wait`. IceBridge handles discovery
 BitTorrent still needs reachable peers with the content. Signatures authenticate answers,
 not ownership or safety of the files.
 
+### When the DHT finds nobody
+
+If `fw icebridge status` says that DNS returned a placeholder address, a proxy or tunnel on this computer answers name lookups with made-up addresses (`198.18.x.x` or `198.19.x.x`), and fw can't reach its first contacts. Exclude `router.bittorrent.com` and `dht.libtorrent.org` from fake IP answers in that program, or use another system resolver. The [agent guide](FROSTWIRE_CLI_SKILL.md#when-the-dht-finds-nobody) shows how to check the resolver and describes a temporary workaround. Read its warning first: the workaround can go around your proxy and show your own IP address to others.
+
+If it finds nobody and there is no such message, the cause is another one, such as blocked UDP.
+
 ### Use an IceBridge result for an I2P-only transfer
 
 IceBridge search is public. The result magnet carries only the info hash. An I2P-only

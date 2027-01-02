@@ -21,8 +21,8 @@ const LONG_ABOUT: &str = "\
 FrostWire for the command line and for AI agents: search, BitTorrent downloads, magnet links,
 torrent creation, video and audio downloads, VPN detection and I2P.
 
-A background engine (`fw start`) keeps transfers going between commands. Use `fw skill`
-for the offline agent guide. Add --json for machine-readable output on stdout
+A background engine (`fw start`) keeps transfers going between commands.
+Add --json for machine-readable output on stdout
 (schemas: `fw schema`); errors then carry a stable code and a nonzero exit status.";
 
 const AFTER_HELP: &str = "\
@@ -54,6 +54,7 @@ Support development: https://www.frostwire.com/give";
 #[command(
     name = "fw",
     version,
+    before_help = "AI agents: run `fw skill` first for this version's full instructions and best practices.",
     about = ABOUT,
     long_about = LONG_ABOUT,
     after_help = AFTER_HELP,
