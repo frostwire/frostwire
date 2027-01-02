@@ -23,7 +23,6 @@ import com.frostwire.bittorrent.PaymentOptions;
 import com.frostwire.util.PlaybackUtil;
 import com.limegroup.gnutella.gui.GUIMediator;
 import com.limegroup.gnutella.gui.I18n;
-import com.limegroup.gnutella.gui.IconManager;
 import com.limegroup.gnutella.gui.tables.LimeTableColumn;
 import com.limegroup.gnutella.gui.tables.NameHolder;
 import com.limegroup.gnutella.gui.tables.SizeHolder;
@@ -51,7 +50,7 @@ public final class LibraryFilesTableDataLine extends AbstractLibraryTableDataLin
   static final int PAYMENT_OPTIONS_IDX = 7;
 
   /** Constant for the column with the icon of the file. */
-  private static final int ICON_IDX = 1;
+  static final int ICON_IDX = 1;
 
   /** Constant for the column with the name of the file. */
   private static final int NAME_IDX = 2;
@@ -281,7 +280,7 @@ public final class LibraryFilesTableDataLine extends AbstractLibraryTableDataLin
           actionsHolder.setPlaying(false);
           return actionsHolder;
         case ICON_IDX:
-          Icon icon = getIcon();
+          Icon icon = _model.iconFor(initializer);
           if (cachedIconCell == null || cachedIconCell.getIcon() != icon) {
             cachedIconCell = new PlayableIconCell(icon);
           }
@@ -411,10 +410,10 @@ public final class LibraryFilesTableDataLine extends AbstractLibraryTableDataLin
     return ltColumns;
   }
 
-  private Icon getIcon() {
-    // Called from getValueAt on the EDT. IconManager never does the native lookup there: an
-    // uncached icon comes back as a placeholder and loads in the background, and the next refresh
-    // repaints this row with the native icon.
-    return IconManager.instance().getIconForFile(initializer);
+  /** An uncached native icon starts as a placeholder and loads in the background. */
+  boolean refreshIcon() {
+    PlayableIconCell previous = cachedIconCell;
+    getValueAt(ICON_IDX);
+    return cachedIconCell != previous;
   }
 }

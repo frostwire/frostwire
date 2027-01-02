@@ -20,8 +20,11 @@ package com.frostwire.gui.library;
 
 import com.frostwire.bittorrent.PaymentOptions;
 import com.limegroup.gnutella.gui.GUIMediator;
+import com.limegroup.gnutella.gui.IconManager;
 import com.limegroup.gnutella.gui.tables.HashBasedDataLineModel;
 import com.limegroup.gnutella.gui.tables.SizeHolder;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,6 +33,9 @@ import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import javax.swing.Icon;
+import javax.swing.JTable;
 
 /**
  * Library specific DataLineModel. Uses HashBasedDataLineModel instead of BasicDataLineModel for
@@ -59,27 +65,50 @@ final class LibraryFilesTableModel extends HashBasedDataLineModel<LibraryFilesTa
   /** Guarded by {@link #pendingLock}. */
   private boolean flushScheduled;
 
-  /** */
+  private final Function<File, Icon> icons;
+
   LibraryFilesTableModel() {
+    this(file -> IconManager.instance().getIconForFile(file));
+  }
+
+  LibraryFilesTableModel(Function<File, Icon> icons) {
     super(LibraryFilesTableDataLine.class);
+    this.icons = icons;
+  }
+
+  Icon iconFor(File file) {
+    return icons.apply(file);
+  }
+
+  /**
+   * Metadata has its own row events. Only native icons arrive silently. Poll the visible cells on
+   * the EDT so a large folder never queues icon lookups for every file on each timer tick.
+   */
+  void refreshVisibleIcons(JTable table) {
+    int column = table.convertColumnIndexToView(LibraryFilesTableDataLine.ICON_IDX);
+    Rectangle visible = table.getVisibleRect();
+    if (column < 0 || visible.isEmpty()) {
+      return;
+    }
+    int first = table.rowAtPoint(visible.getLocation());
+    if (first < 0) {
+      return;
+    }
+    int last = table.rowAtPoint(new Point(visible.x, visible.y + visible.height - 1));
+    if (last < 0) {
+      last = table.getRowCount() - 1;
+    }
+    for (int row = first; row <= last; row++) {
+      Rectangle cell = table.getCellRect(row, column, true);
+      if (visible.intersects(cell) && get(table.convertRowIndexToModel(row)).refreshIcon()) {
+        table.repaint(cell);
+      }
+    }
   }
 
   /** Creates a new LibraryTableDataLine */
   public LibraryFilesTableDataLine createDataLine() {
     return new LibraryFilesTableDataLine(this);
-  }
-
-  /**
-   * Override the normal refresh. Because the DataLine's don't cache any data, we can just call
-   * update and they'll show the correct info now. Repaints only rows whose displayed values
-   * changed.
-   */
-  public Object refresh() {
-    if (getRowCount() == 0) {
-      return null;
-    }
-    fireChangedRowsSinceLastRefresh();
-    return null;
   }
 
   /** Override default so new ones get added to the end */

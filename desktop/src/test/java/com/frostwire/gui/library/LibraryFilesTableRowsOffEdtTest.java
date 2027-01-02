@@ -11,14 +11,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Rectangle;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.event.TableModelEvent;
 import org.junit.jupiter.api.Test;
@@ -139,5 +144,68 @@ class LibraryFilesTableRowsOffEdtTest {
 
   private static String source(Path path) throws IOException {
     return Files.readString(path).replaceAll("\\s+", "");
+  }
+
+  @Test
+  void refreshOnlyChecksVisibleIconsAndRepaintsWhenOneArrives() throws Exception {
+    List<File> files = new ArrayList<>();
+    for (int i = 0; i < 100; i++) {
+      files.add(tmp.resolve("file" + i + ".txt").toFile());
+    }
+    var resolved = LibraryFilesTableDataLine.resolveAll(files);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          List<File> reads = new ArrayList<>();
+          Icon placeholder = new ImageIcon();
+          Icon loaded = new ImageIcon();
+          var available = new HashMap<File, Icon>();
+          LibraryFilesTableModel model =
+              new LibraryFilesTableModel(
+                  file -> {
+                    reads.add(file);
+                    return available.getOrDefault(file, placeholder);
+                  });
+          model.addResolved(resolved);
+          List<Rectangle> repaints = new ArrayList<>();
+          Rectangle viewport = new Rectangle(0, 505, 900, 20);
+          JTable table =
+              new JTable(model) {
+                @Override
+                public Rectangle getVisibleRect() {
+                  return viewport;
+                }
+
+                @Override
+                public void repaint(Rectangle rect) {
+                  repaints.add(rect);
+                }
+              };
+          table.setRowHeight(10);
+          table.setSize(900, 1000);
+          int icon = LibraryFilesTableDataLine.ICON_IDX;
+          table.moveColumn(icon, 0);
+          for (int row = 50; row <= 52; row++) {
+            table.getValueAt(row, 0);
+          }
+          available.put(files.get(51), loaded);
+          reads.clear();
+          repaints.clear();
+          model.refreshVisibleIcons(table);
+          assertEquals(files.subList(50, 53), reads);
+          assertEquals(List.of(table.getCellRect(51, 0, true)), repaints);
+          assertEquals(loaded, ((PlayableIconCell) table.getValueAt(51, 0)).getIcon());
+          repaints.clear();
+          model.refreshVisibleIcons(table);
+          assertTrue(repaints.isEmpty());
+
+          reads.clear();
+          viewport.y = 995;
+          model.refreshVisibleIcons(table);
+          assertEquals(List.of(files.get(99)), reads);
+          table.removeColumn(table.getColumnModel().getColumn(0));
+          reads.clear();
+          model.refreshVisibleIcons(table);
+          assertTrue(reads.isEmpty());
+        });
   }
 }

@@ -195,6 +195,11 @@ public final class LibraryFilesTableMediator
     BUTTON_ROW = ButtonRow.libraryToolbar(aa);
   }
 
+  @Override
+  protected void doRefresh() {
+    DATA_MODEL.refreshVisibleIcons(TABLE);
+  }
+
   // inherit doc comment
   /**
    * Builds the right-click menu for the selected files: launch, open in folder, demux MP4 audio
