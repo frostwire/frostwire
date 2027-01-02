@@ -9,6 +9,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:FrostWire no longer runs out of memory soon after it starts when you have many torrents. The speed graph set aside about a third of a megabyte for each one, moving data or not; now it takes only what it needs, up to a limit for all of them (#1726)
    - fix:FrostWire no longer runs out of memory while it announces your shared torrents or adds a very large one, if they have a great many files. Answering other people's searches takes less memory too (#1726)
    - fix:FrostWire uses much less processor time and memory when you share many torrents. Every 30 seconds it used to look through all of them repeatedly to announce just a few (#1726)
+   - fix:Large Library folders stay responsive as file icons load. FrostWire now checks only the icons you can see (#1778)
    - fix:VPN-Drop protection works when the VPN icon of the status bar is hidden. Torrents kept running after the VPN dropped, and could show your real address. When FrostWire starts, your torrents wait until it has seen the VPN; they could run for a moment without it
    - fix:VPN-Drop protection keeps working when the system command that reads the network routes hangs. FrostWire went on believing that the VPN was connected; now it stops waiting for that command after 10 seconds, and your torrents are held back unless something else shows the VPN
    - fix:When no VPN is active, VPN-Drop protection now blocks torrent downloads requested by AI agents before FrostWire fetches the .torrent file
