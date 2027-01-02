@@ -1,27 +1,31 @@
-# FrostWire 3.3.2 for Android: four new search engines and a daily data limit
+# FrostWire 3.3.3 for Android: downloads that keep going, and full-length songs
 
-**Four new search engines.** TheRARBG, TorrentDownload, YTS and LinuxTracker. They are on from the start, and you can turn each one on or off in Settings, Search. TPB and Bitsearch also look for a working address by themselves now, so a site that moves or a phone that starts offline no longer leaves you without results.
+**Downloads keep going in the background.** On Android 15 and later, FrostWire stopped your transfers after about six hours in the background, and on some phones it then closed. That is fixed. Web, video and SoundCloud downloads also continue by themselves when the connection drops for a moment, even near the end of a large file.
 
-**A daily data limit, if you want one.** Turn on "Daily data limit" in Settings and choose how many MB downloads and uploads may use together each day. When they reach it, torrents pause until midnight and a notification tells you why. It counts only mobile data unless you change that, so Wi-Fi stays free. It is off until you turn it on.
+**SoundCloud songs have their full length.** Music players showed 10 seconds for some songs, and FrostWire's player could get stuck when it repeated one. New downloads are saved as regular music files, and the songs you already have play correctly too.
 
-**Video links from Share buttons work again.** Links copied with a social media website's Share button had stopped working, and now they download. If a video is blocked in your region, FrostWire says so. This comes with Telluride 55.
+**Less work for your phone.** Torrents that do nothing are checked far less often, sharing many torrents takes much less processor time and memory, and the status notification updates far less often while the screen is off. On Android 12 and later, FrostWire no longer starts by itself after you restart the phone.
 
-**Much faster video downloads.** The largest video website slows down apps that ask for a whole file at once. FrostWire now asks for it in pieces, so the file arrives as fast as your connection allows.
+**Faster and fuller distributed search.** Results appear as soon as each device answers, not all together at the end. You also get more of what other people share, as they update. There is a new relay written in Rust, the same one our own server runs. It is off for now: you can turn it on in the settings of Distributed Search.
+
+**Telluride 56.** Slow video downloads no longer fail every minute, and more links work, even those without a file extension.
 
 **Telluride, the engine that finds the videos behind links, is a video backup tool. Use it for your own videos and for videos that are in the public domain, under a Creative Commons license, or otherwise legal for you to download. Please read the [Legal section](https://github.com/frostwire/telluride#legal).**
 
 **Fixes you may notice**
 
-- Your transfers no longer disappear from the list after you turn BitTorrent off and on, and their progress is safe if the app is closed while saving it.
-- FrostWire no longer keeps the processor busy, which drains the battery, when its search for other FrostWire devices on your network fails.
-- The music player's play queue is more reliable: tapping, removing and moving songs does what you expect, your queue is no longer lost, and Shuffle all works from the start.
-- Playing or shuffling thousands of songs no longer fills the phone's memory, which could close the app while music played in the background.
-- Changing songs in a very long queue no longer overloads the phone's Bluetooth.
-- Tapping a link no longer crashes the app now and then instead of opening the browser.
-- The app no longer crashes on Android 12 when a screen reader is on and text changes on screen.
-- FrostWire starts more smoothly on slow phones.
-- It uses far less memory if you share many torrents.
-- Tapping a file in a transfer's Files tab opens it.
-- The built-in I2P router joins the network more easily, and stopping it while it starts no longer crashes the app.
+- FrostWire no longer closes by itself on devices without Google's services, such as Amazon Fire tablets.
+- Songs and videos with the same file name are all kept when you download them at the same time.
+- Files with long titles in Japanese, Chinese, Thai, Hindi and other scripts are saved. Those downloads used to end in an error.
+- A new download shows at the top of Transfers as soon as it starts.
+- FrostWire says that there is no space left only when that is true, and a torrent that stopped for lack of space can go on once you free some.
+- Nyaa shows all of its search results.
+- Large videos whose sound comes in a separate file play with their sound.
+- With shuffle on, the play queue keeps its order after the app restarts, and very long queues open right away.
 
-**Safer:** this release carries jlibtorrent 2.1.3.5 and Netty 4.2.22, with their latest security fixes, and other machines on your network can no longer cut the connections between FrostWire peers.
+**Safer and more private**
+
+- Other apps on your phone can no longer close FrostWire or make it hand over its private files.
+- Video and music downloads check the certificate of the server they come from, as a browser does.
+- FrostWire no longer asks for nine permissions that it doesn't use.
+- FrostWire now sends crash and freeze reports, the reasons Android stopped the app (on Android 11 and later), and session counts to Icebase, our own report server. You can turn this off in Settings, Other.

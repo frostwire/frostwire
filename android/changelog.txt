@@ -1,26 +1,36 @@
 FrostWire 3.3.3 build 785 UNRELEASED
-  - update:Telluride 56, the engine that finds the videos behind links: slow downloads no longer fail every minute, media links without a file extension work, and web pages can't save files outside your folder
-  - new:The new relay for Distributed Search, written in Rust, can be turned on in its settings. It is the one our own server runs, and FrostWire goes back to the old one if it does not start
-  - fix:Chat links in About and Settings now open over HTTPS
-  - fix:When FrostClick is off, pasting a link or opening the video download dialog no longer contacts FrostClick
-  - fix:Torrents shared from some older phones, seen on Android 8, can be found with Distributed search. The app took a missing search feature of Android for a working one, so nothing it shared could be found
-  - fix:Distributed search now finds shared torrents on more phones when the search words are separated, like "ubuntu iso" in "ubuntu-24.04-desktop.iso"
-  - fix:Distributed search finds more of what people behind a relay share. When they had several matches, often four or more, their whole answer could be too large for the relay and was lost. It takes effect as those people update
-  - fix:FrostWire no longer answers other people's searches just to say it found nothing, unless they asked it directly. That saves data, processor time and battery for everyone in the distributed search
-  - fix:There's less repeated background traffic between FrostWire computers, and one that goes offline is less likely to hold up messages to the others
-  - fix:FrostWire uses much less processor time and memory when you share many torrents. Every 30 seconds it used to look through all of them repeatedly to announce just a few (#1726)
   - fix:Transfers are no longer stopped after about six hours in the background. That happened since 3.2.5 on Android 15 and later, and on some phones the app then closed with a crash (#1702)
+  - fix:Songs downloaded from SoundCloud have their full length. Music players showed 10 seconds, and the player could get stuck when it repeated one, until you closed the app. Songs you already have play correctly too
+  - fix:A web, video or SoundCloud download goes on by itself after the connection was lost or the server stopped answering for a moment. One pause of 10 seconds could end it, even near the end of a large file
   - fix:The app no longer closes by itself on devices without Google's services, such as Amazon Fire tablets (#1756)
+  - update:Telluride 56, the engine that finds the videos behind links: slow downloads no longer fail every minute, media links without a file extension work, and web pages can't save files outside your folder
+  - fix:On Android 12 and later, FrostWire no longer starts by itself after the phone restarts. Its torrent engine ran in the background, using battery and data, until Android stopped it
+  - fix:Distributed search shows results as soon as each device answers. They all came together at the end, often after ten seconds
+  - fix:Distributed search finds more of what people behind a relay share. When they had several matches, often four or more, their whole answer could be too large for the relay and was lost. It takes effect as those people update
   - fix:Songs and videos that have the same file name are all kept when you download them at the same time: each gets its own file, like "song (1).mp3". They could be mixed up or replace each other
   - fix:Songs, videos and files with a long title in Japanese, Chinese, Thai, Hindi and other scripts are saved. The download ended in an error, because the name was too long for the system
-  - fix:A web, video or SoundCloud download goes on by itself after the connection was lost or the server stopped answering for a moment. One pause of 10 seconds could end it, even near the end of a large file
+  - fix:FrostWire uses much less processor time and memory when you share many torrents. Every 30 seconds it used to look through all of them repeatedly to announce just a few (#1726)
+  - fix:Torrents that do nothing take less work: the app asks how one is doing about every ten seconds, and each second only while something changes. It asked about all of them every second
+  - fix:The status notification uses less battery while you download or share: Android no longer gets it again every second when its numbers are the same or the screen is off
+  - fix:On Android 8 to 13 the status notification no longer takes more memory and processor time the longer the app downloads or seeds
+  - fix:A torrent says that there is no space left only when it really could not be saved. It stays in the Downloading tab: free some space, then resume it, or pause and resume it. When the storage filled up at the very end, the torrent was even shown as finished; now what is missing is downloaded. Torrents bigger than the free space said so even when they were finished, disappeared from the Seeding tab, and "Clear all finished transfers" took them off the list
+  - fix:Nyaa shows all of its search results. Most were missing: only those with comments appeared. Downloads use the trackers the site lists
+  - fix:Video and music downloads check the certificate of the server they come from, as a browser does. Looking up a video link turned that off, and it was always off for some large sites
+  - fix:Other apps can no longer close FrostWire, which stopped your downloads and music
+  - fix:The links of search results and the PayPal tip of a torrent open only web pages and magnet links. A website, or whoever made the torrent, could make them open another app
+  - fix:Another app installed on the phone can no longer make FrostWire hand one of its private files, or another file of its choice, to a different app
+  - new:The new relay for Distributed Search, written in Rust, can be turned on in its settings. It is the one our own server runs, and FrostWire goes back to the old one if it does not start
+  - new:FrostWire sends crash and freeze reports, reasons Android stopped the app and session counts to Icebase. You can turn this off in Settings > Other
+  - fix:Torrents shared from some older phones, seen on Android 8, can be found with Distributed search. The app took a missing search feature of Android for a working one, so nothing it shared could be found
+  - fix:Distributed search now finds shared torrents on more phones when the search words are separated, like "ubuntu iso" in "ubuntu-24.04-desktop.iso"
+  - fix:FrostWire no longer answers other people's searches just to say it found nothing, unless they asked it directly. That saves data, processor time and battery for everyone in the distributed search
+  - fix:There's less repeated background traffic between FrostWire computers, and one that goes offline is less likely to hold up messages to the others
   - fix:A new download shows at the top of Transfers as soon as it starts. The list kept it out of sight above the first row
   - fix:A song from SoundCloud no longer appears twice in Transfers, as finished and as seeding
   - fix:A song played right after its download shows its file name on the lock screen and in the player, which showed no title
-  - fix:The windows that set speed and connection limits show their title once
+  - fix:When FrostClick is off, pasting a link or opening the video download dialog no longer contacts FrostClick
   - fix:Titles and artists in Japanese, Russian and other scripts are written correctly into new MP3s from SoundCloud. Music players showed garbled letters
   - fix:SoundCloud MP3s up to 20 MB now include the title and artist even when the cover can't be downloaded
-  - fix:Songs downloaded from SoundCloud have their full length. Music players showed 10 seconds, and the player could get stuck when it repeated one, until you closed the app. Songs you already have play correctly too
   - fix:Removing a video from a video link also stops the download of its sound, which some sites keep in a separate file. It went on to the end, and a sound that could not be put into the video was downloaded up to three times. Such a video is now shown as finished after its sound was added, or could not be
   - fix:A video of more than 4 GB whose sound comes in a separate file plays with its sound. The finished file had broken sound, and a broken picture after 4 GB
   - fix:A WebM video of more than 2 GB whose sound comes in a separate file gets its sound. It stayed silent
@@ -28,21 +38,14 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Pausing, resuming or rechecking a torrent as it is removed no longer causes an error, nor does changing its speed limits, trackers or download order (#1767)
   - fix:Disc images and other files of a torrent whose name ends in .bin keep it when the download finishes. FrostWire took it off, and could replace another file of the torrent
   - fix:Two torrents with the same name each keep their own .torrent file. Adding one replaced the file of the other, and removing one could delete it
-  - fix:A torrent says that there is no space left only when it really could not be saved. It stays in the Downloading tab: free some space, then resume it, or pause and resume it. When the storage filled up at the very end, the torrent was even shown as finished; now what is missing is downloaded. Torrents bigger than the free space said so even when they were finished, disappeared from the Seeding tab, and "Clear all finished transfers" took them off the list
   - fix:On Android 10, a finished download that can't be saved to Downloads, for example because the storage is full, no longer leaves a partial copy there, and FrostWire always keeps its own copy
   - fix:A web or video download whose last bytes don't fit on the disk is always reported as failed
-  - fix:Nyaa shows all of its search results. Most were missing: only those with comments appeared. Downloads use the trackers the site lists
-  - new:FrostWire sends crash and freeze reports, reasons Android stopped the app and session counts to Icebase. You can turn this off in Settings > Other
   - fix:Starting with many torrents takes less work: the app no longer writes an error to its log each time it looks at an ordinary torrent, and asks about the files of a torrent all at once
   - fix:Starting with many torrents writes much less to the phone's storage: the names of a torrent's files are saved for searches again only if they changed
   - fix:The Files tab of a transfer shows how its files advance while you watch. The percentages and the play buttons stayed as they were when you opened the tab. It also opens faster with a great many files, as it asks for the progress of all of them at once
   - fix:The Pieces tab no longer redraws the grid every two seconds when nothing has changed
   - fix:The Transfers screen does less work with many torrents: it no longer asks for the speed limits of every torrent every two seconds, which it doesn't show
-  - fix:On Android 12 and later, FrostWire no longer starts by itself after the phone restarts. Its torrent engine ran in the background, using battery and data, until Android stopped it
-  - fix:Torrents that do nothing take less work: the app asks how one is doing about every ten seconds, and each second only while something changes. It asked about all of them every second
-  - fix:The status notification uses less battery while you download or share: Android no longer gets it again every second when its numbers are the same or the screen is off
   - fix:Turning the status notification on in the settings shows the numbers of your transfers within 15 seconds. When it was off as FrostWire started, they never appeared until the next start
-  - fix:Distributed search shows results as soon as each device answers. They all came together at the end, often after ten seconds
   - fix:When searches are idle, FrostWire waits for messages from IceBridge instead of asking three times a second
   - fix:One computer that floods an IceBridge relay with packets no longer cuts off everybody else who searches and shares through it: part of what the relay takes is kept for the others
   - fix:IceBridge relays that are gone leave the list that distributed search uses. FrostWire read that list every 30 seconds and marked the relays it read as just seen, so they stayed
@@ -50,14 +53,9 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - fix:Opening the shared torrents of another user no longer crashes the app when that list has a false, enormous file size. Sizes also read "1.5 GB" now, not "1.50 Gb"
   - fix:Songs in .opus, .oga, .m4b and .amr files, .m4v videos, pictures in .webp, .heic, .avif and .svg, and .xlsx, .pptx, .odt, .ods and .odp documents appear in their own tab of the search results. They were in none of them
   - fix:On Android 10, downloads keep their file name in the Download folder. Some got a second extension, and a song or video that Android could not read lost its own
-  - fix:On Android 8 to 13 the status notification no longer takes more memory and processor time the longer the app downloads or seeds
   - fix:Search results that arrive while the list is being sorted are no longer lost, and those of the last search no longer come back in a new one. Long searches also use less processor and battery
-  - fix:Video and music downloads check the certificate of the server they come from, as a browser does. Looking up a video link turned that off, and it was always off for some large sites
-  - fix:Other apps can no longer close FrostWire, which stopped your downloads and music
-  - fix:The links of search results and the PayPal tip of a torrent open only web pages and magnet links. A website, or whoever made the torrent, could make them open another app
   - fix:Internet Archive and 1337x results appear as they are found, not all at the end, which could take minutes. When you stop the search or look for something else, these two engines stop too. They went on reading pages, which could delay the next search
   - fix:The source link of an Internet Archive search result opens the item's page, not a page of raw data
-  - fix:Another app installed on the phone can no longer make FrostWire hand one of its private files, or another file of its choice, to a different app
   - update:Guava 33.8.0, a library that the music player uses, which repairs a published vulnerability. FrostWire doesn't use the part that was affected
   - update:The app is smaller: it includes only the 9 parts of the Netty network library that IceBridge uses, not all of them
   - fix:Videos, pictures and documents on a memory card open from the app's library, instead of saying that the file can't be opened
@@ -82,10 +80,12 @@ FrostWire 3.3.3 build 785 UNRELEASED
   - update:The built-in I2P router: the part that connects torrents to it is now I2P 2.14.1, like the router itself. It was still 2.7.0. The addresses of other people on I2P are now looked up through your torrents' own private tunnels
   - fix:Settings > Search no longer shows switches for BTDigg and TorrentDownloads, two search engines it no longer uses. They did nothing
   - fix:A file that gets shorter while FrostWire copies it, for example because another program writes to it, ends the copy with an error. The copy went on forever
+  - fix:The windows that set speed and connection limits show their title once
+  - fix:Chat links in About and Settings now open over HTTPS
+  - fix:The open source licenses list every Rust library in FrostWire, and say that Telluride is under the MIT license
   - update:FrostWire no longer asks Android for nine permissions it doesn't use, among them in-app purchases, physical activity, changing the wallpaper and changing the Wi-Fi settings
   - update:The app is slightly smaller, without five libraries it no longer used, among them Google's ad consent library, and without the pictures of old ads
   - update:Coil 3.7.0, which loads the pictures in the app, keeps smaller pictures in memory that it used to drop, so fewer are loaded again. Also androidx.core 1.20.0, Gradle 9.9.4 and Groovy 6.0.2 (#1732)
-  - fix:The open source licenses list every Rust library in FrostWire, and say that Telluride is under the MIT license
 
 FrostWire 3.3.2 build 784 DEC/26/2026
   - new:Optional daily data limit, off by default: turn on Daily data limit in Settings and choose how many MB downloads and uploads may use together each day (500 MB unless you change it). Once they reach it, torrents pause until midnight, cloud downloads in progress are cancelled and new ones do not start, and a notification says why; the paused torrents resume by themselves at midnight or as soon as you raise or turn off the limit, and torrents you paused yourself stay paused. With Only on mobile data, on by default, only traffic over the phone's cellular connection counts: Wi-Fi, a Wi-Fi hotspot included, is never counted or stopped, and held torrents run again while you are on Wi-Fi (#28)

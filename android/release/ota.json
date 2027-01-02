@@ -1,27 +1,29 @@
 {
-  "version": "3.3.2",
-  "build": "784",
+  "version": "3.3.3",
+  "build": "785",
   "highlights": [
-    "FrostWire {version} BUILD {build} {date} is out. Highlights since 3.3.1:",
-    "New: four new search engines, TheRARBG, TorrentDownload, YTS and LinuxTracker. Turn each one on or off in Settings, Search.",
-    "New: a daily data limit for downloads and uploads. It is off until you turn it on in Settings, and it can count mobile data only.",
-    "Fixed: video links copied with a social media website's Share button work again.",
-    "Faster: videos and music from the largest video website download as fast as your connection allows.",
-    "Fixed: a more reliable music play queue, and thousands of songs no longer fill the phone's memory.",
-    "Fixed: transfers no longer disappear after turning BitTorrent off and on, and FrostWire no longer keeps the processor busy when a network search fails.",
-    "Fixed: crashes when tapping a link, when stopping the I2P router while it starts, and with screen readers on Android 12.",
-    "Safer: jlibtorrent 2.1.3.5 and Netty 4.2.22 bring the latest security fixes."
+    "FrostWire {version} BUILD {build} {date} is out. Highlights since 3.3.2:",
+    "Fixed: transfers are no longer stopped after about six hours in the background on Android 15 and later.",
+    "Fixed: songs downloaded from SoundCloud have their full length, and the player no longer gets stuck when it repeats one.",
+    "Fixed: web, video and SoundCloud downloads go on by themselves after the connection drops for a moment.",
+    "Lighter: less processor time and memory when you share many torrents. On Android 12 and later, FrostWire no longer starts by itself after the phone restarts.",
+    "Faster: distributed search shows results as soon as each device answers, and finds more shared results as other people update.",
+    "Updated: Telluride 56. Slow video downloads no longer fail every minute, and more links work.",
+    "Fixed: the app no longer closes by itself on devices without Google's services, such as Amazon Fire tablets.",
+    "New: a relay for distributed search written in Rust. It is off until you turn it on in its settings.",
+    "New: crash and freeze reports go to Icebase, our own report server. You can turn this off in Settings, Other.",
+    "Safer: other apps can no longer close FrostWire or get its private files, and video and music downloads check the certificate of their server."
   ],
   "updateMessages": {
-    "en": "FrostWire {version} is ready: four new search engines, and a daily data limit you can turn on so torrents don't use up your mobile plan. Videos download much faster, links copied with a Share button work again, the music queue is more reliable, and several crashes are fixed.",
-    "es": "FrostWire {version} está listo: cuatro buscadores nuevos y un límite diario de datos que puedes activar para que los torrents no se gasten tu plan móvil. Los videos se descargan mucho más rápido, los enlaces copiados con el botón Compartir vuelven a funcionar, la cola de música es más confiable y se corrigieron varios cierres inesperados.",
-    "pt": "O FrostWire {version} está pronto: quatro novos buscadores e um limite diário de dados que você pode ativar para que os torrents não gastem seu plano móvel. Os vídeos são baixados muito mais rápido, os links copiados com o botão Compartilhar voltaram a funcionar, a fila de música está mais confiável e vários travamentos foram corrigidos.",
-    "fr": "FrostWire {version} est prêt : quatre nouveaux moteurs de recherche et une limite de données quotidienne que vous pouvez activer pour que les torrents n'épuisent pas votre forfait mobile. Les vidéos se téléchargent beaucoup plus vite, les liens copiés avec le bouton Partager fonctionnent à nouveau, la file de musique est plus fiable et plusieurs plantages sont corrigés."
+    "en": "FrostWire {version} is ready: transfers keep going in the background on Android 15 and later, SoundCloud songs have their full length, and downloads continue after the connection drops for a moment. It also takes less processor time and memory, and distributed search shows results sooner.",
+    "es": "FrostWire {version} está listo: las transferencias siguen en segundo plano en Android 15 y posteriores, las canciones de SoundCloud tienen su duración completa y las descargas continúan si la conexión se pierde por un momento. También usa menos procesador y memoria, y la búsqueda distribuida muestra los resultados antes.",
+    "pt": "O FrostWire {version} está pronto: as transferências continuam em segundo plano no Android 15 e posteriores, as músicas do SoundCloud têm a duração completa e os downloads continuam se a conexão cair por um momento. Ele também usa menos processador e memória, e a busca distribuída mostra os resultados mais cedo.",
+    "fr": "FrostWire {version} est prêt : les transferts continuent en arrière-plan sur Android 15 et versions ultérieures, les morceaux de SoundCloud ont leur durée complète et les téléchargements reprennent si la connexion est coupée un instant. Il utilise aussi moins de processeur et de mémoire, et la recherche distribuée affiche les résultats plus tôt."
   },
   "marketMessages": {
-    "en": "FrostWire {version} is available, with four new search engines, an optional daily data limit, and fixes for video links, long music queues and several crashes.",
-    "es": "FrostWire {version} está disponible, con cuatro buscadores nuevos, un límite diario de datos opcional y correcciones en los enlaces de videos, las colas de música largas y varios cierres inesperados.",
-    "pt": "O FrostWire {version} está disponível, com quatro novos buscadores, um limite diário de dados opcional e correções nos links de vídeos, nas filas de música longas e em vários travamentos.",
-    "fr": "FrostWire {version} est disponible, avec quatre nouveaux moteurs de recherche, une limite de données quotidienne facultative et des correctifs pour les liens de vidéos, les longues files de musique et plusieurs plantages."
+    "en": "FrostWire {version} is available, with transfers that keep going in the background on Android 15 and later, full-length SoundCloud songs, faster distributed search and many fixes.",
+    "es": "FrostWire {version} está disponible, con transferencias que siguen en segundo plano en Android 15 y posteriores, canciones de SoundCloud con su duración completa, una búsqueda distribuida más rápida y muchas correcciones.",
+    "pt": "O FrostWire {version} está disponível, com transferências que continuam em segundo plano no Android 15 e posteriores, músicas do SoundCloud com a duração completa, uma busca distribuída mais rápida e muitas correções.",
+    "fr": "FrostWire {version} est disponible, avec des transferts qui continuent en arrière-plan sur Android 15 et versions ultérieures, des morceaux SoundCloud dans leur intégralité, une recherche distribuée plus rapide et de nombreux correctifs."
   }
 }
