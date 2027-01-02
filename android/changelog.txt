@@ -7,6 +7,7 @@ FrostWire 3.3.3 build 785 JAN/01/2027
   - fix:On Android 12 and later, FrostWire no longer starts by itself after the phone restarts. Its torrent engine ran in the background, using battery and data, until Android stopped it
   - fix:Distributed search shows results as soon as each device answers. They all came together at the end, often after ten seconds
   - fix:Distributed search finds more of what people behind a relay share. When they had several matches, often four or more, their whole answer could be too large for the relay and was lost. It takes effect as those people update
+  - fix:Reduced the risk of a background crash after saving a song or video
   - fix:Songs and videos that have the same file name are all kept when you download them at the same time: each gets its own file, like "song (1).mp3". They could be mixed up or replace each other
   - fix:Songs, videos and files with a long title in Japanese, Chinese, Thai, Hindi and other scripts are saved. The download ended in an error, because the name was too long for the system
   - fix:FrostWire uses much less processor time and memory when you share many torrents. Every 30 seconds it used to look through all of them repeatedly to announce just a few (#1726)

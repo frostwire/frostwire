@@ -563,38 +563,7 @@ public final class Librarian {
 
     byte fileType = AndroidPaths.getFileType(srcFile.getAbsolutePath(), true);
     if (fileType == Constants.FILE_TYPE_AUDIO || fileType == Constants.FILE_TYPE_VIDEOS) {
-      MediaMetadataRetriever mmr = new MediaMetadataRetriever();
-      boolean illegalArgumentCaught = false;
-      try {
-        mmr.setDataSource(srcFile.getAbsolutePath());
-      } catch (Throwable ignored) {
-        // at first we tried catching illegal argument exception
-        // then we started seeing Runtime Exception errors being thrown here.
-        illegalArgumentCaught = true;
-      }
-      String title = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
-      String artistName = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST);
-      String albumArtistName = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST);
-      String albumName = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);
-      String durationString = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-      if (title != null) {
-        LOG.info("mediaStoreInsert title (MediaDataRetriever): " + title);
-        values.put(MediaColumns.TITLE, title);
-        values.put(MediaColumns.DISPLAY_NAME, srcFile.getName());
-
-        if (SystemUtils.hasAndroid11OrNewer() && fileType == Constants.FILE_TYPE_AUDIO) {
-          values.put(MediaColumns.ARTIST, artistName);
-          values.put(MediaColumns.ALBUM_ARTIST, albumArtistName);
-          values.put(MediaColumns.ALBUM, albumName);
-          if (!StringUtils.isNullOrEmpty(durationString)) {
-            values.put(MediaColumns.DURATION, Long.parseLong(durationString));
-          }
-        }
-      } else if (illegalArgumentCaught && title == null) {
-        // Something went wrong with mmr.setDataSource()
-        // Happens in Android 10
-        values.put(MediaColumns.TITLE, FilenameUtils.getBaseName(srcFile.getName()));
-      }
+      readMediaTags(srcFile, fileType, values);
     } else {
       values.put(MediaColumns.TITLE, srcFile.getName());
     }
@@ -615,6 +584,42 @@ public final class Librarian {
       return false;
     }
     return true;
+  }
+
+  private static void readMediaTags(File srcFile, byte fileType, ContentValues values) {
+    MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+    try {
+      try {
+        mmr.setDataSource(srcFile.getAbsolutePath());
+      } catch (Exception failure) {
+        LOG.warn("Could not set media data source for " + srcFile, failure);
+        values.put(MediaColumns.TITLE, FilenameUtils.getBaseName(srcFile.getName()));
+      }
+      String title = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
+      if (title == null) {
+        return;
+      }
+      values.put(MediaColumns.TITLE, title);
+      if (SystemUtils.hasAndroid11OrNewer() && fileType == Constants.FILE_TYPE_AUDIO) {
+        values.put(
+            MediaColumns.ARTIST, mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST));
+        values.put(
+            MediaColumns.ALBUM_ARTIST,
+            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST));
+        values.put(
+            MediaColumns.ALBUM, mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM));
+        String duration = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+        if (!StringUtils.isNullOrEmpty(duration)) {
+          values.put(MediaColumns.DURATION, Long.parseLong(duration));
+        }
+      }
+    } finally {
+      try {
+        mmr.release();
+      } catch (Exception failure) {
+        LOG.warn("Could not release media metadata retriever for " + srcFile, failure);
+      }
+    }
   }
 
   @RequiresApi(api = Build.VERSION_CODES.Q)

@@ -24,6 +24,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.MatrixCursor;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.webkit.MimeTypeMap;
 import com.frostwire.android.AndroidPaths;
@@ -43,6 +44,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.shadows.ShadowMediaMetadataRetriever;
 
 /**
  * Saving finished downloads into the public Downloads folder through the MediaStore (Android 10+).
@@ -62,6 +66,8 @@ public class LibrarianMediaStoreTest {
 
   @Before
   public void setUp() {
+    CountingRetriever.opened = 0;
+    CountingRetriever.released = 0;
     context = mock(Context.class);
     resolver = mock(ContentResolver.class);
     when(context.getContentResolver()).thenReturn(resolver);
@@ -351,27 +357,52 @@ public class LibrarianMediaStoreTest {
     }
   }
 
+  /** Counts retrievers and explicit releases while using Robolectric's tag data. */
+  @Implements(MediaMetadataRetriever.class)
+  public static class CountingRetriever extends ShadowMediaMetadataRetriever {
+    private static int opened;
+    private static int released;
+
+    /** Records each new retriever, including ones that cannot open their source. */
+    public CountingRetriever() {
+      opened++;
+    }
+
+    @Implementation
+    protected void release() {
+      released++;
+    }
+
+    private static void assertReleased() {
+      assertEquals(1, opened);
+      assertEquals(opened, released);
+    }
+  }
+
+  /** Reading the audio tags releases the retriever and preserves the tags in the row. */
   @Test
+  @Config(shadows = CountingRetriever.class)
   public void audioMetadataFromTheFileFillsTheRowOnAndroid11() throws Exception {
     File song = File.createTempFile("librarian-tagged", ".mp3");
     try {
       String path = song.getAbsolutePath();
-      org.robolectric.shadows.ShadowMediaMetadataRetriever.addMetadata(
-          path, android.media.MediaMetadataRetriever.METADATA_KEY_TITLE, "Song title");
-      org.robolectric.shadows.ShadowMediaMetadataRetriever.addMetadata(
-          path, android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST, "The Artist");
-      org.robolectric.shadows.ShadowMediaMetadataRetriever.addMetadata(
-          path, android.media.MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST, "Album Artist");
-      org.robolectric.shadows.ShadowMediaMetadataRetriever.addMetadata(
-          path, android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM, "The Album");
-      org.robolectric.shadows.ShadowMediaMetadataRetriever.addMetadata(
-          path, android.media.MediaMetadataRetriever.METADATA_KEY_DURATION, "215000");
+      ShadowMediaMetadataRetriever.addMetadata(
+          path, MediaMetadataRetriever.METADATA_KEY_TITLE, "Song title");
+      ShadowMediaMetadataRetriever.addMetadata(
+          path, MediaMetadataRetriever.METADATA_KEY_ARTIST, "The Artist");
+      ShadowMediaMetadataRetriever.addMetadata(
+          path, MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST, "Album Artist");
+      ShadowMediaMetadataRetriever.addMetadata(
+          path, MediaMetadataRetriever.METADATA_KEY_ALBUM, "The Album");
+      ShadowMediaMetadataRetriever.addMetadata(
+          path, MediaMetadataRetriever.METADATA_KEY_DURATION, "215000");
       system.when(SystemUtils::hasAndroid11OrNewer).thenReturn(true);
       mediaStoreEmpty();
       insertReturns(Uri.parse("content://media/external/downloads/13"));
       assertTrue(
           Librarian.mediaStoreSaveToDownloads(
               song, new File(DESTINATION_DIR, song.getName()), false));
+      CountingRetriever.assertReleased();
       ContentValues row = inserted.get(0);
       assertEquals("Song title", row.getAsString("title"));
       assertEquals("The Artist", row.getAsString("artist"));
@@ -388,8 +419,8 @@ public class LibrarianMediaStoreTest {
   public void aTitleWithoutAnAudioTypeOrOnOlderAndroidSkipsTheAudioColumns() throws Exception {
     File video = File.createTempFile("librarian-titled", ".mp4");
     try {
-      org.robolectric.shadows.ShadowMediaMetadataRetriever.addMetadata(
-          video.getAbsolutePath(), android.media.MediaMetadataRetriever.METADATA_KEY_TITLE, "Clip");
+      ShadowMediaMetadataRetriever.addMetadata(
+          video.getAbsolutePath(), MediaMetadataRetriever.METADATA_KEY_TITLE, "Clip");
       system.when(SystemUtils::hasAndroid11OrNewer).thenReturn(true);
       mediaStoreEmpty();
       insertReturns(Uri.parse("content://media/external/downloads/14"));
@@ -403,11 +434,13 @@ public class LibrarianMediaStoreTest {
     }
   }
 
+  /** An unreadable source still releases the retriever and uses the file name. */
   @Test
+  @Config(shadows = CountingRetriever.class)
   public void aRetrieverThatCannotReadTheFileLeavesTheFileNameAsTheTitle() throws Exception {
     File song = File.createTempFile("librarian-unreadable", ".mp3");
     try {
-      org.robolectric.shadows.ShadowMediaMetadataRetriever.addException(
+      ShadowMediaMetadataRetriever.addException(
           org.robolectric.shadows.util.DataSource.toDataSource(song.getAbsolutePath()),
           new IllegalArgumentException("cannot read"));
       mediaStoreEmpty();
@@ -415,6 +448,7 @@ public class LibrarianMediaStoreTest {
       assertTrue(
           Librarian.mediaStoreSaveToDownloads(
               song, new File(DESTINATION_DIR, song.getName()), false));
+      CountingRetriever.assertReleased();
       String title = inserted.get(0).getAsString("title");
       assertNotNull(title);
       assertTrue(title.startsWith("librarian-unreadable"));
