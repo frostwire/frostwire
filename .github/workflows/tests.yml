@@ -124,6 +124,8 @@ jobs:
             --tests '*MetadataLoaderTest' \
             --tests '*ReceivedKarmaTest' \
             --tests '*ReservedFileTest' \
+            --tests '*AudioExtractorTest' \
+            --tests '*RegularDemuxTest' \
             --tests '*SavedIPFilterTest' \
             --tests '*SettingsFactoryTest' \
             --tests '*SoundcloudDownloadErrorTest' \

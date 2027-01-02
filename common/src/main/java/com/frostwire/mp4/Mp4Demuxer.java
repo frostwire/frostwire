@@ -22,9 +22,12 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedList;
-import java.util.ListIterator;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.CancellationException;
 
 /**
  * Rewrites an MP4 or fragmented MP4 (for example an audio-only stream downloaded in DASH pieces)
@@ -39,28 +42,79 @@ public final class Mp4Demuxer {
   /**
    * Extracts the audio track of {@code input} into a standalone file. A fragmented input ({@code
    * mvex} present) is rebuilt into regular sample tables; a regular input keeps only the audio
-   * track and has its chunk offsets recomputed. Overwrites {@code output}.
+   * track and has its chunk offsets recomputed. Deletes incomplete output on failure.
    *
    * @param input the source MP4, which must contain an audio track ({@code smhd})
-   * @param output the file to write, truncated first
+   * @param output the file to overwrite after selecting the audio track
    * @param inf the brand and the title, artist, album and cover to write as metadata
    * @param l receives progress as the number of source bytes read so far; may be null
    * @throws IOException if a file cannot be read or written, or the source is malformed
    */
   public static void audio(File input, File output, Mp4Info inf, DemuxerListener l)
       throws IOException {
-    try (RandomAccessFile in = new RandomAccessFile(input, "r");
-        RandomAccessFile out = new RandomAccessFile(output, "rw")) {
-      out.setLength(0);
+    audio(input, output, inf, l, false);
+  }
+
+  /**
+   * As {@link #audio(File, File, Mp4Info, DemuxerListener)}, but when {@code createNew} is true,
+   * atomically claims the output after indexing and throws {@link
+   * java.nio.file.FileAlreadyExistsException} on a name collision.
+   */
+  public static void audio(
+      File input, File output, Mp4Info inf, DemuxerListener l, boolean createNew)
+      throws IOException {
+    boolean deleteOnFailure = false;
+    try (RandomAccessFile in = new RandomAccessFile(input, "r")) {
       ByteBuffer buf = ByteBuffer.allocate(100 * 1024);
-      LinkedList<Box> head = IsoFile.head(in, buf);
-      if (Box.findFirst(head, Box.mvex) != null) {
-        muxFragments(new RandomAccessFile[] {in}, out, inf, buf, l);
-      } else {
-        TrackBox trak = selectTrack(Box.findFirst(head, Box.moov), false);
-        TrackHeaderBox tkhd = trak.findFirst(Box.tkhd);
-        trackSimple(tkhd.trackId(), in, out, inf, buf, l);
+      InputChannel ch = new InputChannel(in.getChannel());
+      MovieBox moov = null;
+      // Payload start to exclusive end. Chunks can visit these ranges in any order.
+      TreeMap<Long, Long> media = new TreeMap<>();
+      while (ch.remaining() > 0) {
+        Box box = readNext(ch, buf);
+        if (box.type == Box.moov) {
+          moov = (MovieBox) box;
+          if (moov.findFirst(Box.mvex) != null) {
+            break;
+          }
+        } else if (box.type == Box.mdat) {
+          long start = in.getFilePointer();
+          long end = box.size == 0 ? in.length() : start + box.length();
+          media.put(start, end);
+          in.seek(end);
+        }
       }
+      TrackBox track = selectTrack(moov, false);
+      boolean fragmented = moov.findFirst(Box.mvex) != null;
+      ArrayList<Chunk> chunks = fragmented ? null : regularChunks(in, moov, track, media);
+      if (createNew) {
+        Files.createFile(output.toPath());
+        deleteOnFailure = true;
+      } else if (output.exists() && Files.isSameFile(input.toPath(), output.toPath())) {
+        throw new IOException("Cannot extract audio over its source");
+      }
+      try (RandomAccessFile out = new RandomAccessFile(output, "rw")) {
+        deleteOnFailure = true;
+        out.setLength(0);
+        if (fragmented) {
+          in.seek(0);
+          muxFragments(new RandomAccessFile[] {in}, out, inf, buf, l);
+        } else {
+          writeMovie(out, inf, buf, l, moov, chunks, ch.count());
+        }
+      }
+    } catch (IOException | RuntimeException | Error e) {
+      if (deleteOnFailure) {
+        try {
+          Files.deleteIfExists(output.toPath());
+        } catch (IOException cleanup) {
+          e.addSuppressed(cleanup);
+        }
+      }
+      if (e instanceof RuntimeException && !(e instanceof CancellationException)) {
+        throw new IOException("Invalid MP4", e);
+      }
+      throw e;
     }
   }
 
@@ -88,108 +142,118 @@ public final class Mp4Demuxer {
     }
   }
 
-  private static void trackSimple(
-      int id,
-      RandomAccessFile input,
-      RandomAccessFile output,
-      Mp4Info inf,
-      ByteBuffer buf,
-      final DemuxerListener l)
+  private static ArrayList<Chunk> regularChunks(
+      RandomAccessFile input, MovieBox moov, TrackBox track, TreeMap<Long, Long> media)
       throws IOException {
-    int trackId = id;
-    final InputChannel in = new InputChannel(input.getChannel());
-    final OutputChannel out = new OutputChannel(output.getChannel());
-    final LinkedList<Box> boxes = new LinkedList<>();
-    IsoMedia.read(
-        in,
-        input.length(),
-        null,
-        buf,
-        new IsoMedia.OnBoxListener() {
-          @Override
-          public boolean onBox(Box b) {
-            notifyCount(l, in.count());
-            if (b.parent == null) {
-              boxes.add(b);
-            }
-            return b.type != Box.mdat;
-          }
-        });
-    FileTypeBox ftyp = Box.findFirst(boxes, Box.ftyp);
-    ftyp.major_brand = inf.majorBrand;
-    ftyp.minor_version = 0;
-    ftyp.compatible_brands = inf.compatibleBrands;
-    MovieBox moov = Box.findFirst(boxes, Box.moov);
-    TrackBox trak = null;
-    // remove other tracks
-    ListIterator<Box> it = moov.boxes.listIterator();
-    while (it.hasNext()) {
-      Box b = it.next();
-      if (b.type != Box.trak) {
-        continue;
-      }
-      TrackHeaderBox tkhd = b.findFirst(Box.tkhd);
-      if (tkhd.trackId() != trackId) {
-        it.remove();
-      } else {
-        trak = (TrackBox) b;
-      }
+    MovieHeaderBox mvhd = moov.findFirst(Box.mvhd);
+    TrackHeaderBox tkhd = track.findFirst(Box.tkhd);
+    SampleTableBox table = track.findFirst(Box.stbl);
+    MediaHeaderBox mdhd = track.findFirst(Box.mdhd);
+    if (mvhd == null || mvhd.timescale <= 0 || mdhd == null || mdhd.timescale <= 0) {
+      throw new IOException("Missing or invalid movie or audio timescale");
     }
-    // some fixes
-    TrackHeaderBox tkhd = Box.findFirst(boxes, Box.tkhd);
+    if (tkhd == null || table == null) {
+      throw new IOException("Missing audio track header or sample table");
+    }
+    moov.boxes.removeIf(box -> box.type == Box.trak && box != track);
     tkhd.enabled(true);
     tkhd.inMovie(true);
-    tkhd.inPreview(true);
-    tkhd.inPoster(true);
-    MediaHeaderBox mdhd = Box.findFirst(boxes, Box.mdhd);
-    mdhd.language("eng");
-    // remove old udta boxes
-    for (UserDataBox b : moov.<UserDataBox>find(Box.udta)) {
-      moov.boxes.remove(b);
+    // tkhd already accounts for the edit list and uses the movie timescale.
+    mvhd.duration = tkhd.version == 0 ? tkhd.duration & 0xffffffffL : tkhd.duration;
+    if (mvhd.duration > 0xffffffffL) {
+      mvhd.version = 1;
     }
-    UserDataBox udta = createUdta(inf);
-    moov.boxes.add(udta);
-    MediaDataBox mdat = Box.findFirst(boxes, Box.mdat);
-    SampleToChunkBox stsc = trak.findFirst(Box.stsc);
-    SampleSizeBox stsz = trak.findFirst(Box.stsz);
-    ChunkOffsetBox stco = trak.findFirst(Box.stco);
-    int[] chunkSize = new int[stco.entry_count];
-    int chunkIdx = 0;
-    int sampleIdx = 0;
-    for (int i = 0; i < stsc.entry_count; i++) {
-      int a = stsc.entries[i].first_chunk;
-      int b = i < stsc.entry_count - 1 ? stsc.entries[i + 1].first_chunk : a + 1;
-      for (int j = a; j < b; j++) {
-        int sampleSize = 0;
-        for (int k = 0; k < stsc.entries[i].samples_per_chunk; k++) {
-          sampleSize +=
-              stsz.sample_size != 0 ? stsz.sample_size : stsz.entries[sampleIdx].entry_size;
-          sampleIdx++;
+
+    SampleToChunkBox runs = sampleTable(table, Box.stsc);
+    SampleSizeBox sizes = sampleTable(table, Box.stsz);
+    CompactSampleSizeBox compact = sampleTable(table, Box.stz2);
+    ChunkOffsetBox offsets = sampleTable(table, Box.stco);
+    ChunkLargeOffsetBox large = sampleTable(table, Box.co64);
+    SampleDescriptionBox descriptions = sampleTable(table, Box.stsd);
+    TimeToSampleBox times = sampleTable(table, Box.stts);
+    if (runs == null
+        || descriptions == null
+        || times == null
+        || (sizes == null) == (compact == null)
+        || (offsets == null) == (large == null)) {
+      throw new IOException("Missing or inconsistent audio sample tables");
+    }
+    if (runs.entry_count == 0 || runs.entries[0].first_chunk != 1) {
+      throw new IOException("Missing first audio chunk");
+    }
+    int count = sizes != null ? sizes.sample_count : compact.sample_count;
+    long timed = 0;
+    for (TimeToSampleBox.Entry entry : times.entries) {
+      timed += Integer.toUnsignedLong(entry.sample_count);
+    }
+    if (timed != count) {
+      throw new IOException("Audio timing and size tables disagree");
+    }
+    CompositionOffsetBox composition = sampleTable(table, Box.ctts);
+    if (composition != null) {
+      long composed = 0;
+      for (CompositionOffsetBox.Entry entry : composition.entries) {
+        composed += Integer.toUnsignedLong(entry.sample_count);
+      }
+      if (composed != count) {
+        throw new IOException("Audio composition and size tables disagree");
+      }
+    }
+    int chunkCount = offsets != null ? offsets.entry_count : large.entry_count;
+    ArrayList<Chunk> chunks = new ArrayList<>(chunkCount);
+    int sample = 0;
+    for (int i = 0; i < runs.entry_count; i++) {
+      SampleToChunkBox.Entry run = runs.entries[i];
+      int end = i + 1 < runs.entry_count ? runs.entries[i + 1].first_chunk - 1 : chunkCount;
+      int perChunk = run.samples_per_chunk;
+      if (run.first_chunk < 1
+          || end < run.first_chunk
+          || end > chunkCount
+          || perChunk <= 0
+          || run.sample_description_index < 1
+          || run.sample_description_index > descriptions.entry_count) {
+        throw new IOException("Invalid audio sample-to-chunk run");
+      }
+      for (int j = run.first_chunk - 1; j < end; j++) {
+        if (perChunk > count - sample) {
+          throw new IOException("Too many samples in audio chunks");
         }
-        chunkSize[chunkIdx] += sampleSize;
-        chunkIdx++;
+        long start =
+            offsets != null
+                ? Integer.toUnsignedLong(offsets.entries[j].chunk_offset)
+                : large.entries[j].chunk_offset;
+        Chunk chunk =
+            new Chunk(input, start, offsets != null ? offsets.entries[j] : large.entries[j]);
+        if (sizes != null && sizes.sample_size != 0) {
+          chunk.length = Integer.toUnsignedLong(sizes.sample_size) * perChunk;
+          sample += perChunk;
+        } else {
+          for (int k = 0; k < perChunk; k++, sample++) {
+            chunk.length +=
+                sizes != null
+                    ? Integer.toUnsignedLong(sizes.entries[sample].entry_size)
+                    : compact.entries[sample].entry_size;
+          }
+        }
+        Map.Entry<Long, Long> payload = media.floorEntry(start);
+        if (payload == null || chunk.length <= 0 || chunk.length > payload.getValue() - start) {
+          throw new IOException("Audio chunk outside media data");
+        }
+        chunks.add(chunk);
       }
     }
-    int[] chunkOffsetOrg = new int[stco.entry_count];
-    int offset = (int) (ContainerBox.length(boxes) - mdat.length());
-    for (int i = 0; i < stco.entry_count; i++) {
-      chunkOffsetOrg[i] = stco.entries[i].chunk_offset;
-      stco.entries[i].chunk_offset = offset;
-      offset += chunkSize[i];
+    if (sample != count) {
+      throw new IOException("Unaccounted audio samples");
     }
-    IsoMedia.write(out, boxes, buf, IsoMedia.OnBoxListener.ALL);
-    for (int i = 0; i < stco.entry_count; i++) {
-      int pos = (int) in.count();
-      int skp = chunkOffsetOrg[i] - pos;
-      if (skp == 0 && i == stco.entry_count - 1) {
-        // we are at the end with no more data to copy
-        continue;
-      }
-      IO.skip(in, skp, buf);
-      notifyCount(l, in.count());
-      IO.copy(in, out, chunkSize[i], buf);
-      notifyCount(l, in.count());
+    return chunks;
+  }
+
+  private static <T extends Box> T sampleTable(SampleTableBox table, int type) throws IOException {
+    LinkedList<T> matches = table.find(type);
+    if (matches.size() > 1) {
+      throw new IOException("Duplicate audio table " + Bits.make4cc(type));
     }
+    return matches.peekFirst();
   }
 
   private static TrackBox selectTrack(MovieBox moov, boolean video) throws IOException {
@@ -218,7 +282,6 @@ public final class Mp4Demuxer {
       ins[i] = new InputChannel(input.getChannel());
       ctxs[i] = new FragmentCtx();
     }
-    OutputChannel out = new OutputChannel(output.getChannel());
     for (int i = 0; i < n; i++) {
       FragmentCtx ctx = ctxs[i];
       ctx.moov = readUntil(ins[i], Box.moov, buf);
@@ -229,19 +292,8 @@ public final class Mp4Demuxer {
       }
       ctx.trex = defaultsFor(ctx.moov, tkhd.trackId());
     }
-    LinkedList<Box> boxes = new LinkedList<>();
-    FileTypeBox ftyp = new FileTypeBox();
-    ftyp.major_brand = inf.majorBrand;
-    ftyp.minor_version = 0;
-    ftyp.compatible_brands = inf.compatibleBrands;
-    ftyp.update();
-    boxes.add(ftyp);
-    IsoMedia.write(out, boxes, buf, IsoMedia.OnBoxListener.ALL);
-    boxes.clear();
-
     // Index runs in interleaved order. Seek past payloads until we know the exact moov size.
     ArrayList<Chunk> chunks = new ArrayList<>();
-    long mediaSize = 0;
     boolean readChunk;
     long readCount;
     do {
@@ -261,11 +313,11 @@ public final class Mp4Demuxer {
           }
           MediaDataBox mdat = readUntil(in, Box.mdat, buf);
           long start = input.getFilePointer();
-          if (mdat.length() <= 0 || mdat.length() > in.remaining()) {
+          if (mdat.length() <= 0) {
             throw new IOException("Invalid fragment media length");
           }
           long end = start + mdat.length();
-          mediaSize += indexRuns(ctxs[i], input, box, moofOffset, start, end, chunks);
+          indexRuns(ctxs[i], input, box, moofOffset, start, end, chunks);
           input.seek(end);
           readChunk = true;
           break;
@@ -285,18 +337,60 @@ public final class Mp4Demuxer {
       TrackBox trak = createTrak(i + 1, ctxs[i], mvhd);
       moov.boxes.add(trak);
     }
+    writeMovie(output, inf, buf, l, moov, chunks, readCount);
+  }
+
+  private static void writeMovie(
+      RandomAccessFile output,
+      Mp4Info inf,
+      ByteBuffer buf,
+      DemuxerListener l,
+      MovieBox moov,
+      ArrayList<Chunk> chunks,
+      long readCount)
+      throws IOException {
+    OutputChannel out = new OutputChannel(output.getChannel());
+    LinkedList<Box> boxes = new LinkedList<>();
+    FileTypeBox ftyp = new FileTypeBox();
+    ftyp.major_brand = inf.majorBrand;
+    ftyp.minor_version = 0;
+    ftyp.compatible_brands = inf.compatibleBrands;
+    boxes.add(ftyp);
     boxes.add(moov);
-    UserDataBox udta = createUdta(inf);
-    moov.boxes.add(udta);
+    addMetadata(moov, inf);
+    long mediaSize = 0;
+    for (Chunk chunk : chunks) {
+      mediaSize = Math.addExact(mediaSize, chunk.length);
+    }
     MediaDataBox mdat = new MediaDataBox();
     mdat.length(mediaSize);
-    long offset = out.count() + ContainerBox.length(boxes) + (mdat.largesize == null ? 8 : 16);
-    for (Chunk chunk : chunks) {
-      if (offset > 0xffffffffL) {
-        throw new IOException("Chunk offset exceeds stco range");
+    int header = mdat.largesize == null ? 8 : 16;
+    long offset = ContainerBox.length(boxes) + header;
+    // Moving moov ahead of the samples can push a formerly 32-bit audio offset past 4 GiB.
+    if (mediaSize > 0xffffffffL - offset && moov.find(Box.trak).size() == 1) {
+      SampleTableBox table = moov.findFirst(Box.stbl);
+      if (table.boxes.removeIf(box -> box.type == Box.stco)) {
+        ChunkLargeOffsetBox large = new ChunkLargeOffsetBox();
+        large.entry_count = chunks.size();
+        large.entries = new ChunkLargeOffsetBox.Entry[large.entry_count];
+        for (int i = 0; i < large.entry_count; i++) {
+          large.entries[i] = new ChunkLargeOffsetBox.Entry();
+          chunks.get(i).offset = large.entries[i];
+        }
+        table.boxes.add(large);
+        offset = ContainerBox.length(boxes) + header;
       }
-      chunk.offset.chunk_offset = (int) offset;
-      offset += chunk.length;
+    }
+    for (Chunk chunk : chunks) {
+      if (chunk.offset instanceof ChunkLargeOffsetBox.Entry) {
+        ((ChunkLargeOffsetBox.Entry) chunk.offset).chunk_offset = offset;
+      } else {
+        if (offset > 0xffffffffL) {
+          throw new IOException("Chunk offset exceeds stco range");
+        }
+        ((ChunkOffsetBox.Entry) chunk.offset).chunk_offset = (int) offset;
+      }
+      offset = Math.addExact(offset, chunk.length);
     }
     boxes.add(mdat);
     IsoMedia.write(out, boxes, buf, IsoMedia.OnBoxListener.ALL);
@@ -311,6 +405,7 @@ public final class Mp4Demuxer {
   @SuppressWarnings("unchecked")
   private static <T extends Box> T readNext(final InputChannel ch, final ByteBuffer buf)
       throws IOException {
+    long start = ch.count();
     IO.read(ch, 8, buf);
     int size = buf.getInt();
     int type = buf.getInt();
@@ -329,12 +424,24 @@ public final class Mp4Demuxer {
     b.size = size;
     b.largesize = largesize;
     b.usertype = usertype;
+    if (type == Box.mdat && size < 0) {
+      b.length(Integer.toUnsignedLong(size) - 8);
+    }
+    IsoMedia.checkHeader(ch, b, ch.count() - start, -1);
+    if (type == Box.mdat && b.length() > ch.remaining()) {
+      throw new IOException("Box exceeds file size");
+    }
     long r = ch.count();
     b.read(ch, buf);
     r = ch.count() - r;
     long length = b.length();
-    if (r < length) {
-      if (type != Box.mdat) {
+    if (length >= 0 && r > length) {
+      throw new IOException("Box read past its end");
+    }
+    if (r < length && type != Box.mdat) {
+      if (b.boxes == null) {
+        IO.skip(ch, length - r, buf);
+      } else {
         IsoMedia.read(ch, length - r, b, buf, null);
       }
     }
@@ -404,7 +511,7 @@ public final class Mp4Demuxer {
     throw new IOException("Missing track fragment header");
   }
 
-  private static long indexRuns(
+  private static void indexRuns(
       FragmentCtx ctx,
       RandomAccessFile input,
       Box box,
@@ -424,7 +531,7 @@ public final class Mp4Demuxer {
       }
     }
     if (selected == null || selected.durationIsEmpty()) {
-      return 0;
+      return;
     }
 
     LinkedList<TrackRunBox> runs = selected.parent.find(Box.trun);
@@ -433,7 +540,6 @@ public final class Mp4Demuxer {
     }
     long base = fragmentBase(ctx.moov, headers, selected, moofOffset);
     long cursor = base;
-    long mediaSize = 0;
     for (TrackRunBox run : runs) {
       if (run.dataOffsetPresent()) {
         cursor = base + run.data_offset;
@@ -448,13 +554,12 @@ public final class Mp4Demuxer {
       if (cursor < start || cursor >= end || run.sample_count == 0) {
         throw new IOException("Invalid fragment run offset or count");
       }
-      Chunk chunk = new Chunk(input, cursor);
-      chunk.length = processChunk(ctx, selected, run, chunk.offset, end - cursor);
+      ChunkOffsetBox.Entry offset = new ChunkOffsetBox.Entry();
+      Chunk chunk = new Chunk(input, cursor, offset);
+      chunk.length = processChunk(ctx, selected, run, offset, end - cursor);
       chunks.add(chunk);
       cursor += chunk.length;
-      mediaSize += chunk.length;
     }
-    return mediaSize;
   }
 
   private static long processChunk(
@@ -620,43 +725,60 @@ public final class Mp4Demuxer {
     return trak;
   }
 
-  private static UserDataBox createUdta(Mp4Info inf) {
-    UserDataBox udta = new UserDataBox();
-    MetaBox meta = new MetaBox();
-    udta.boxes.add(meta);
-    HandlerBox hdlr = new HandlerBox();
-    hdlr.handler_type = Bits.make4cc("mdir");
-    meta.boxes.add(hdlr);
-    AppleItemListBox ilst = new AppleItemListBox();
-    meta.boxes.add(ilst);
+  private static void addMetadata(MovieBox moov, Mp4Info inf) {
+    UserDataBox udta = null;
+    for (Box child : moov.boxes) {
+      if (child.type == Box.udta) {
+        udta = (UserDataBox) child;
+        break;
+      }
+    }
+    if (udta == null) {
+      udta = new UserDataBox();
+      moov.boxes.add(udta);
+    }
+    AppleItemListBox ilst = udta.findFirst(Box.ilst);
+    if (ilst == null) {
+      MetaBox meta = new MetaBox();
+      udta.boxes.add(meta);
+      HandlerBox hdlr = new HandlerBox();
+      hdlr.handler_type = Bits.make4cc("mdir");
+      meta.boxes.add(hdlr);
+      ilst = new AppleItemListBox();
+      meta.boxes.add(ilst);
+    }
     if (inf.title != null) {
       AppleNameBox cnam = new AppleNameBox();
       cnam.value(inf.title);
-      ilst.boxes.add(cnam);
+      putTag(ilst, cnam);
     }
     if (inf.author != null) {
       AppleArtistBox cART = new AppleArtistBox();
       cART.value(inf.author);
-      ilst.boxes.add(cART);
+      putTag(ilst, cART);
       AppleAlbumArtistBox aART = new AppleAlbumArtistBox();
       aART.value(inf.author);
-      ilst.boxes.add(aART);
+      putTag(ilst, aART);
     }
     if (inf.album != null) {
       AppleAlbumBox calb = new AppleAlbumBox();
       calb.value(inf.album);
-      ilst.boxes.add(calb);
+      putTag(ilst, calb);
     }
     AppleMediaTypeBox stik = new AppleMediaTypeBox();
     stik.value(1);
-    ilst.boxes.add(stik);
+    putTag(ilst, stik);
     // moov/udta/meta/ilst/covr/data
     if (inf.jpg != null) {
       AppleCoverBox covr = new AppleCoverBox();
       covr.setJpg(inf.jpg);
-      ilst.boxes.add(covr);
+      putTag(ilst, covr);
     }
-    return udta;
+  }
+
+  private static void putTag(AppleItemListBox items, Box tag) {
+    items.boxes.removeIf(old -> old.type == tag.type);
+    items.boxes.add(tag);
   }
 
   private static void notifyCount(DemuxerListener l, long count) {
@@ -679,10 +801,11 @@ public final class Mp4Demuxer {
   private static final class Chunk {
     final RandomAccessFile input;
     final long start;
-    final ChunkOffsetBox.Entry offset = new ChunkOffsetBox.Entry();
+    BoxEntry offset;
     long length;
 
-    Chunk(RandomAccessFile input, long start) {
+    Chunk(RandomAccessFile input, long start, BoxEntry offset) {
+      this.offset = offset;
       this.input = input;
       this.start = start;
     }

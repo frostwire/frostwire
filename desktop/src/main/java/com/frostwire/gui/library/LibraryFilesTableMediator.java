@@ -25,8 +25,6 @@ import com.frostwire.gui.theme.SkinMenu;
 import com.frostwire.gui.theme.SkinMenuItem;
 import com.frostwire.gui.theme.SkinPopupMenu;
 import com.frostwire.gui.theme.ThemeMediator;
-import com.frostwire.mp4.Mp4Demuxer;
-import com.frostwire.mp4.Mp4Info;
 import com.frostwire.util.Logger;
 import com.frostwire.util.MediaSource;
 import com.frostwire.util.OSUtils;
@@ -853,7 +851,7 @@ public final class LibraryFilesTableMediator
 
   private class DemuxMP4AudioAction extends AbstractAction {
     private final ArrayList<File> demuxedFiles;
-    private boolean isDemuxing = false;
+    private volatile boolean isDemuxing;
 
     DemuxMP4AudioAction() {
       putValue(Action.NAME, I18n.tr("Extract Audio"));
@@ -892,13 +890,15 @@ public final class LibraryFilesTableMediator
       LibraryMediator.instance().getLibrarySearch().pushStatus(status);
       SwingWorker<Void, Void> demuxWorker =
           new SwingWorker<>() {
-            @SuppressWarnings("RedundantThrows")
             @Override
-            protected Void doInBackground() throws Exception {
+            protected Void doInBackground() {
               isDemuxing = true;
-              demuxFiles(selectedFiles);
-              isDemuxing = false;
-              return null;
+              try {
+                demuxFiles(selectedFiles);
+                return null;
+              } finally {
+                isDemuxing = false;
+              }
             }
 
             @Override
@@ -923,17 +923,11 @@ public final class LibraryFilesTableMediator
       demuxedFiles.clear();
       for (final File file : files) {
         try {
-          System.out.println("Demuxing file " + file.getAbsolutePath());
-          File mp4 = file.getAbsoluteFile();
-          File m4a =
-              new File(file.getParentFile(), FilenameUtils.getBaseName(mp4.getName()) + ".m4a")
-                  .getAbsoluteFile();
-          try {
-            Mp4Info inf = Mp4Info.audio(null, null, null, null);
-            Mp4Demuxer.audio(mp4, m4a, inf, null);
+          File m4a = AudioExtractor.extract(file);
+          if (m4a != null) {
             demuxedFiles.add(m4a);
             updateDemuxingStatus(m4a, files.size(), true);
-          } catch (Throwable e) {
+          } else {
             updateDemuxingStatus(file, files.size(), false);
           }
         } catch (Exception e) {

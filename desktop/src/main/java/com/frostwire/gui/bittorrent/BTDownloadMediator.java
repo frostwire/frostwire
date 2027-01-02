@@ -25,6 +25,7 @@ import com.frostwire.bittorrent.TorrentNetworkMode;
 import com.frostwire.gui.bittorrent.BTDownloadActions.PlaySingleMediaFileAction;
 import com.frostwire.gui.components.slides.Slide;
 import com.frostwire.gui.filters.TableLineFilter;
+import com.frostwire.gui.library.AudioExtractor;
 import com.frostwire.gui.library.LibraryFilesTableMediator;
 import com.frostwire.gui.library.LibraryMediator;
 import com.frostwire.gui.library.LibraryUtils;
@@ -33,15 +34,12 @@ import com.frostwire.gui.theme.SkinMenu;
 import com.frostwire.gui.theme.SkinMenuItem;
 import com.frostwire.gui.theme.SkinPopupMenu;
 import com.frostwire.jlibtorrent.TorrentInfo;
-import com.frostwire.mp4.Mp4Demuxer;
-import com.frostwire.mp4.Mp4Info;
 import com.frostwire.search.relay.KarmaChainWriter;
 import com.frostwire.search.soundcloud.SoundcloudSearchResult;
 import com.frostwire.search.soundcloud.SoundcloudUtils;
 import com.frostwire.search.telluride.DashSound;
 import com.frostwire.search.torrent.TorrentItemSearchResult;
 import com.frostwire.search.torrent.TorrentSearchResult;
-import com.frostwire.transfers.ReservedFile;
 import com.frostwire.transfers.TransferState;
 import com.frostwire.util.Hex;
 import com.frostwire.util.HttpClientFactory;
@@ -1499,7 +1497,7 @@ public final class BTDownloadMediator
                   // if extract audio and delete original, we need to do this before the file is
                   // scanned
                   if (extractAudio) {
-                    File m4a = extractAudio(savedFile);
+                    File m4a = AudioExtractor.extract(savedFile);
                     if (m4a != null) {
                       GUIMediator.safeInvokeLater(
                           () -> {
@@ -1532,30 +1530,6 @@ public final class BTDownloadMediator
       final DashSound sound) {
     addBuiltOffEdt(
         () -> HttpDownload.withSound(httpUrl, title, saveFileAs, fileSize, httpHeaders, sound));
-  }
-
-  private File extractAudio(File videoMp4) {
-    File mp4 = videoMp4.getAbsoluteFile();
-    String audioName = FilenameUtils.getBaseName(mp4.getName()) + ".m4a";
-    ReservedFile reserved =
-        ReservedFile.reserve(
-            n -> ReservedFile.numbered(mp4.getParentFile(), audioName, Integer.MAX_VALUE, n),
-            File::exists);
-    File extractedAudio = reserved.file();
-    Mp4Info inf = Mp4Info.audio(null, null, null, null);
-    try {
-      Mp4Demuxer.audio(mp4, extractedAudio, inf, null);
-    } catch (IOException e) {
-      LOG.error(
-          "BTDownloadMediator.extractAudioAndRemoveOriginalVideo() error extracting audio from mp4"
-              + " file: "
-              + mp4.getAbsolutePath(),
-          e);
-      return null;
-    } finally {
-      reserved.release();
-    }
-    return extractedAudio;
   }
 
   /** Notified when the transfer selected in the Transfers table changes. */

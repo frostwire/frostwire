@@ -788,7 +788,7 @@ class HlsAudioDownloaderTest {
                     case "isCanceled":
                       if (cancelDuringRemux != null) {
                         for (File file : cancelDuringRemux.listFiles()) {
-                          if (file.getName().endsWith(".m4a.tmp") && file.length() > 0) {
+                          if (file.getName().endsWith(".m4a.tmp")) {
                             canceled = true;
                           }
                         }

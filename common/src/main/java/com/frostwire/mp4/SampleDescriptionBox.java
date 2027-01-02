@@ -23,8 +23,8 @@ import java.nio.ByteBuffer;
 
 /**
  * Sample description table ({@code stsd}): one sample entry per codec configuration used by the
- * track. The kind of entry (audio, visual or hint) is chosen from the track's {@code hdlr} handler
- * type, so reading fails for other handler types.
+ * track. The track's {@code hdlr} selects audio or visual decoding. Other entries keep their
+ * format-specific bytes opaque.
  *
  * @author gubatron
  * @author aldenml
@@ -61,10 +61,9 @@ public final class SampleDescriptionBox extends FullBox {
         e = new AudioSampleEntry(type);
       } else if (handler_type == vide) {
         e = new VisualSampleEntry(type);
-      } else if (handler_type == hint) {
-        e = new HintSampleEntry(type);
       } else {
-        throw new IOException("Can't decode for such handler_type: " + Bits.make4cc(handler_type));
+        // Like hint entries, subtitle and metadata entries have an opaque payload.
+        e = new HintSampleEntry(type);
       }
       e.size = size;
       e.largesize = largesize;
