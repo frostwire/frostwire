@@ -25,6 +25,20 @@ import org.junit.jupiter.api.Test;
 class LanguageUtilsDisplayableLocalesTest {
 
   @Test
+  void offersOnlyEnglishWhenFontCannotDisplayAnyName() {
+    LanguageUtils.preloadLocales();
+    Font font =
+        new Font("NoGlyphs", Font.PLAIN, 11) {
+          @Override
+          public int canDisplayUpTo(String str) {
+            return 0;
+          }
+        };
+
+    assertArrayEquals(new Locale[] {Locale.ENGLISH}, LanguageUtils.displayableLocales(font));
+  }
+
+  @Test
   void pickerFontIsCheckedOnceAndReusedOnTheEdt() throws Exception {
     LanguageUtils.preloadLocales();
     // What preloadLocales() schedules in the background on Windows and Linux.

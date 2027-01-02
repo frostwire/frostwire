@@ -53,9 +53,9 @@ public class LanguageUtils {
   public static final Font LANGUAGE_PICKER_FONT = PlatformFonts.dialog(Font.PLAIN, 11);
 
   /**
-   * Locales whose names a font can display, by font. Checking a name in a script the font lacks
-   * walks the platform's fallback fonts (loading and parsing font files on Windows), so it is done
-   * once, off the EDT, by {@link #preloadLocales()}.
+   * Picker locales by font. Checking a name in a script the font lacks walks the platform's
+   * fallback fonts (loading and parsing font files on Windows), so it is done once, off the EDT, by
+   * {@link #preloadLocales()}.
    */
   private static final Map<Font, Locale[]> DISPLAYABLE_LOCALES = new ConcurrentHashMap<>();
 
@@ -107,8 +107,8 @@ public class LanguageUtils {
    * Returns an array of supported languages as a Locale[], always having the English language as
    * the first element.
    *
-   * <p>This will only include languages that can be displayed using the given font. If the font is
-   * null, all languages are returned.
+   * <p>Font filtering applies only to the other languages. On macOS or when the font is null, all
+   * languages are returned.
    *
    * <p>Note: If preloadLocales() was called before this method, it will use the cached results and
    * will be fast. Otherwise, it will perform expensive I/O operations which may cause EDT
@@ -142,15 +142,17 @@ public class LanguageUtils {
     return locales;
   }
 
-  /** The preloaded locales {@code font} can display, checked once per font. */
+  /** The preloaded picker locales, checked once per font. */
   static Locale[] displayableLocales(Font font) {
     return DISPLAYABLE_LOCALES.computeIfAbsent(font, f -> displayable(cachedLocales, f)).clone();
   }
 
   private static Locale[] displayable(Locale[] locales, Font font) {
     List<Locale> filtered = new ArrayList<>();
+    filtered.add(Locale.ENGLISH);
     for (Locale locale : locales) {
-      if (GUIUtils.canDisplay(font, locale.getDisplayName(locale))) {
+      if (!Locale.ENGLISH.equals(locale)
+          && GUIUtils.canDisplay(font, locale.getDisplayName(locale))) {
         filtered.add(locale);
       }
     }
