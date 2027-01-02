@@ -1,3 +1,5 @@
+FrostWire 3.3.4 build 786 UNRELEASED
+
 FrostWire 3.3.3 build 785 JAN/02/2027
   - fix:Transfers are no longer stopped after about six hours in the background. That happened since 3.2.5 on Android 15 and later, and on some phones the app then closed with a crash (#1702)
   - fix:Songs downloaded from SoundCloud have their full length. Music players showed 10 seconds, and the player could get stuck when it repeated one, until you closed the app. Songs you already have play correctly too
