@@ -22,6 +22,9 @@ import com.frostwire.search.relay.icebridge.IceBridgeMetrics;
 
 /** The running IceBridge endpoint owned by this app. */
 public interface LocalRelay extends AutoCloseable {
+  /** The language it is written in, "Rust" or "Java", for the log and the settings screen. */
+  String implementation();
+
   /** Bound mesh UDP port. */
   int rudpPort();
 

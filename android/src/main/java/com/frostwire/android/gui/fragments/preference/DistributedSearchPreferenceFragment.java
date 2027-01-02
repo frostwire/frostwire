@@ -947,6 +947,7 @@ public final class DistributedSearchPreferenceFragment extends AbstractPreferenc
             rudp = server.rudpPort();
             control = server.controlPort();
           }
+          final String relayName = server != null ? " (" + server.implementation() + ")" : "";
           final boolean fRunning = running;
           final boolean fTransport = transport;
           final int fRudp = rudp;
@@ -963,6 +964,8 @@ public final class DistributedSearchPreferenceFragment extends AbstractPreferenc
                 }
                 Preference statusPref = findPreference("frostwire.prefs.distributed.stack.status");
                 if (statusPref != null) {
+                  statusPref.setTitle(
+                      getString(R.string.distributed_stack_status_title) + relayName);
                   if (noService) {
                     statusPref.setSummary(R.string.distributed_stack_no_service);
                   } else if (fRunning && fTransport) {

@@ -326,7 +326,7 @@ public final class AndroidRelayStack implements AutoCloseable {
         requirePermitted(permitted);
         LOG.info(
             "AndroidRelayStack: "
-                + (rust ? "Rust" : "Java")
+                + relay.implementation()
                 + " IceBridge started: rudpPort="
                 + udp
                 + " controlPort="

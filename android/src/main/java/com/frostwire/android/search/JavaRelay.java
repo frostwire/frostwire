@@ -24,6 +24,11 @@ import com.frostwire.search.relay.icebridge.IceBridgeServer;
 /** Adapts the embedded Java server, including its in-process counters. */
 record JavaRelay(IceBridgeServer server) implements LocalRelay {
   @Override
+  public String implementation() {
+    return "Java";
+  }
+
+  @Override
   public int rudpPort() {
     return server.rudpPort();
   }

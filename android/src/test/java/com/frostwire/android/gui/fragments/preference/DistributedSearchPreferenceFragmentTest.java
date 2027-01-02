@@ -640,10 +640,11 @@ public class DistributedSearchPreferenceFragmentTest {
   }
 
   @Test
-  public void aRunningStackShowsItsPortsAndRole() {
+  public void aRunningStackShowsItsRelayPortsAndRole() {
     service = mock(EngineForegroundService.class);
     AndroidRelayStack stack = mock(AndroidRelayStack.class);
     LocalRelay server = mock(LocalRelay.class);
+    when(server.implementation()).thenReturn("Java");
     when(server.rudpPort()).thenReturn(7001);
     when(server.controlPort()).thenReturn(7002);
     when(stack.server()).thenReturn(server);
@@ -656,10 +657,24 @@ public class DistributedSearchPreferenceFragmentTest {
     assertEquals(
         fragment.getString(R.string.distributed_stack_running, 7001, 7002, "CLIENT"),
         summary(fragment, "frostwire.prefs.distributed.stack.status"));
+    Preference status = fragment.findPreference("frostwire.prefs.distributed.stack.status");
+    String title = fragment.getString(R.string.distributed_stack_status_title);
+    assertEquals(
+        "the relay in use, whatever the switch says", title + " (Java)", status.getTitle());
     assertTrue(summary(fragment, Constants.PREF_KEY_ICEBRIDGE_RUDP_PORT).endsWith("7000 → 7001"));
     assertEquals(
         "CLIENT",
         ((ListPreference) fragment.findPreference(Constants.PREF_KEY_ICEBRIDGE_ROLE)).getValue());
+
+    when(server.implementation()).thenReturn("Rust");
+    controller.pause().resume();
+    idle();
+    assertEquals(title + " (Rust)", status.getTitle());
+
+    when(service.getRelayStack()).thenReturn(null);
+    controller.pause().resume();
+    idle();
+    assertEquals("no relay runs", title, status.getTitle());
   }
 
   @Test

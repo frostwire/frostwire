@@ -1,4 +1,5 @@
 FrostWire 3.3.4 build 786 UNRELEASED
+  - new:Settings > Distributed Search shows whether the relay running on your phone is the new one (Rust) or the old one (Java)
 
 FrostWire 3.3.3 build 785 JAN/02/2027
   - fix:Transfers are no longer stopped after about six hours in the background. That happened since 3.2.5 on Android 15 and later, and on some phones the app then closed with a crash (#1702)

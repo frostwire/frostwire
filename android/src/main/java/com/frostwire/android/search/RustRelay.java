@@ -61,6 +61,11 @@ final class RustRelay implements LocalRelay {
   }
 
   @Override
+  public String implementation() {
+    return "Rust";
+  }
+
+  @Override
   public int rudpPort() {
     return udp;
   }
