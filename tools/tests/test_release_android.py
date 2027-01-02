@@ -179,7 +179,7 @@ class ReleaseFiles(unittest.TestCase):
 class Apk(unittest.TestCase):
     GOOD = {
         "versionName": "3.3.0", "versionCode": "9090782", "signer": ra.EXPECTED_SIGNER,
-        "libs": ["lib/arm64-v8a/libtelluride_jni.so", "lib/x86_64/libtelluride_jni.so"],
+        "libs": [f"lib/{abi}/lib{name}_jni.so" for abi in ("arm64-v8a", "x86_64") for name in ("icebridge", "telluride")],
         "fenceFallback": True, "sha256": "0" * 64, "size": 1,
     }
 
@@ -187,7 +187,7 @@ class Apk(unittest.TestCase):
         self.assertEqual([], ra.check_facts(self.GOOD, "3.3.0", "782"))
 
     def test_each_wrong_fact_is_a_problem(self):
-        for key, bad in (("versionName", "3.2.5"), ("versionCode", "9090781"), ("signer", "ab" * 32), ("libs", ["lib/x86_64/libtelluride_jni.so"]), ("fenceFallback", False)):
+        for key, bad in (("versionName", "3.2.5"), ("versionCode", "9090781"), ("signer", "ab" * 32), ("libs", ["lib/x86_64/libtelluride_jni.so"]), ("libs", ["lib/arm64-v8a/libtelluride_jni.so", "lib/x86_64/libtelluride_jni.so"]), ("fenceFallback", False)):
             facts = dict(self.GOOD, **{key: bad})
             self.assertTrue(ra.check_facts(facts, "3.3.0", "782"), key)
 

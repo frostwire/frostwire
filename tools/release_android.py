@@ -48,6 +48,8 @@ REPO = "frostwire/frostwire"
 TOOLS_REPO = "frostwire/frostwire-tools"
 WORKFLOW = "build-android.yml"
 EXPECTED_SIGNER = "01618dba36532ffcf9d5cee90a49107c4dce5e6842c179ea8365839960f82dc1"
+# What android/rust-native.gradle builds for each ABI.
+RUST_LIBRARIES = ("libtelluride_jni.so", "libicebridge_jni.so")
 CI_JOBS = ("android unit tests", "Build", "desktop tests")
 MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 PHASES = ["preflight", "changelog", "build", "verify", "tag", "github", "website", "ota", "blog", "final"]
@@ -253,7 +255,7 @@ def apk_facts(apk, tools):
         "versionName": name.group(1) if name else None,
         "versionCode": code.group(1) if code else None,
         "signer": signer.group(1) if signer else None,
-        "libs": sorted(n for n in names if n.endswith("libtelluride_jni.so")),
+        "libs": sorted(n for n in names if n.endswith(RUST_LIBRARIES)),
         "fenceFallback": b"acquireFenceFallback" in dex,
         "sha256": sha256_file(apk),
         "size": os.path.getsize(apk),
@@ -270,8 +272,9 @@ def check_facts(facts, version, build):
     if facts["signer"] != EXPECTED_SIGNER:
         problems.append(f"signed by {facts['signer']}, not the FrostWire release key")
     for abi in ("arm64-v8a", "x86_64"):
-        if f"lib/{abi}/libtelluride_jni.so" not in facts["libs"]:
-            problems.append(f"lib/{abi}/libtelluride_jni.so is not in the APK")
+        for library in RUST_LIBRARIES:
+            if f"lib/{abi}/{library}" not in facts["libs"]:
+                problems.append(f"lib/{abi}/{library} is not in the APK")
     if not facts["fenceFallback"]:
         problems.append("acquireFenceFallback was removed by R8 (Netty reflection target)")
     return problems
