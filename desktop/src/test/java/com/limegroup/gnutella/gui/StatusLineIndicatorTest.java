@@ -32,6 +32,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.MatteBorder;
+import javax.swing.plaf.basic.BasicLabelUI;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -40,6 +41,26 @@ import org.junit.jupiter.api.io.TempDir;
  * their right stay put, and its dividers follow the theme.
  */
 class StatusLineIndicatorTest {
+
+  @Test
+  void sizingVpnDropProtectionDoesNotMeasureItsLabels() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          VPNDropProtectionCheckbox indicator = new VPNDropProtectionCheckbox();
+          for (Component child : indicator.getComponents()) {
+            if (child instanceof JLabel label) {
+              label.setUI(
+                  new BasicLabelUI() {
+                    @Override
+                    public Dimension getMinimumSize(JComponent component) {
+                      throw new AssertionError("Status bar measured a VPN label");
+                    }
+                  });
+            }
+          }
+          assertEquals(indicator.getPreferredSize(), indicator.getMinimumSize());
+        });
+  }
 
   /**
    * A fresh VM keeps earlier theme tests from hiding FlatLaf initialization (Icebase 2dd33d40872d).

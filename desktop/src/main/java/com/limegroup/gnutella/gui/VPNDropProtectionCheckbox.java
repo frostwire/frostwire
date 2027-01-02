@@ -110,7 +110,11 @@ public class VPNDropProtectionCheckbox extends JPanel {
 
     setToolTipText(
         I18n.tr("When enabled, BitTorrent transfers will pause if your VPN is disconnected"));
-    setPreferredSize(new Dimension(130, 20));
+    // StatusLine checks the minimum before adding the indicator. Use its fixed footprint
+    // so FlowLayout doesn't load glyphs for both labels just to decide whether it fits.
+    Dimension size = new Dimension(130, 20);
+    setMinimumSize(size);
+    setPreferredSize(size);
   }
 
   /** Updates the checkbox state to reflect the current setting value. */
