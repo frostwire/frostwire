@@ -20,29 +20,27 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
-/**
- * The notices of the third-party software shipped with FrostWire (I2P, libtorrent, jlibtorrent and
- * the libraries), bundled as the classpath resource {@value #RESOURCE}: the list with each
- * component's license, then the full license texts, in English. {@link #showDialog(Component)}
- * reads it off the EDT and shows it in a scrollable dialog.
- */
+/** The bundled component notices followed by the generated Rust licenses. */
 public final class OpenSourceNotices {
-
-  /** Classpath location of the notices file. */
+  /** Classpath location of the component notices. */
   public static final String RESOURCE = "/licenses/NOTICES.txt";
 
   private OpenSourceNotices() {}
 
   /**
-   * Reads the notices file; blocking, so never on the EDT.
+   * Reads both notices files. Call off the EDT.
    *
-   * @return the whole file as text
-   * @throws IOException if the resource is missing or unreadable
+   * @return the combined notices
+   * @throws IOException if either resource is missing or unreadable
    */
   public static String load() throws IOException {
-    try (InputStream in = OpenSourceNotices.class.getResourceAsStream(RESOURCE)) {
+    return read(RESOURCE) + "\n" + read("/licenses/RUST.txt");
+  }
+
+  private static String read(String resource) throws IOException {
+    try (InputStream in = OpenSourceNotices.class.getResourceAsStream(resource)) {
       if (in == null) {
-        throw new IOException("Missing resource " + RESOURCE);
+        throw new IOException("Missing resource " + resource);
       }
       ByteArrayOutputStream out = new ByteArrayOutputStream(128 * 1024);
       byte[] buffer = new byte[8192];

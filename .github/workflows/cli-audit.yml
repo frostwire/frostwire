@@ -1,14 +1,27 @@
 name: cli audit
 
 # fw's dependency policy (cli/deny.toml): RustSec advisories, licenses, bans and sources, and the
-# license texts that fw carries (cli/THIRD_PARTY.txt). Daily as well, because
+# license texts shipped by fw, desktop and Android. Daily as well, because
 # an advisory can land against a dependency that has not changed. `cd cli && make deny notices-check`.
 on:
   push:
     branches: [master]
-    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', 'cli/THIRD_PARTY.txt', 'cli/notices/**', 'cli/scripts/notices.py', 'cli/changelog.txt', '.github/workflows/cli-audit.yml']
+    paths: &audit-paths
+      - cli/Cargo.toml
+      - cli/Cargo.lock
+      - cli/deny.toml
+      - cli/THIRD_PARTY.txt
+      - cli/notices/**
+      - cli/scripts/notices.py
+      - cli/changelog.txt
+      - .github/workflows/cli-audit.yml
+      - cli/tests/test_notices.py
+      - telluride
+      - icebridge-rs
+      - desktop/resources/licenses/RUST.txt
+      - android/assets/licenses/RUST.txt
   pull_request:
-    paths: ['cli/Cargo.toml', 'cli/Cargo.lock', 'cli/deny.toml', 'cli/THIRD_PARTY.txt', 'cli/notices/**', 'cli/scripts/notices.py', 'cli/changelog.txt', '.github/workflows/cli-audit.yml']
+    paths: *audit-paths
   schedule:
     - cron: "41 5 * * *"
   workflow_dispatch:
@@ -26,9 +39,16 @@ jobs:
       run:
         working-directory: cli
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
         with:
           tool: cargo-deny@0.20.2
       - run: make deny
-      - run: make notices-check
+      - name: Check the bundled licenses
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git -C .. submodule update --init --depth 1 telluride icebridge-rs
+          python3 -W error -m unittest discover -s tests -p test_notices.py
+          make notices-check
+          python3 scripts/notices.py --check desktop
+          python3 scripts/notices.py --check android

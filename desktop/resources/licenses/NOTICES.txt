@@ -49,7 +49,9 @@ MigLayout (vendored): BSD 3-clause (MiG InfoCom AB).
 RE2/J (Google): BSD 3-clause (The Go Authors).
 mp3agic (tags of MP3 files, a changed copy, https://github.com/mpatric/mp3agic): MIT.
 Parts of FrostWire descend from LimeWire and are under the GPL.
-Telluride (FrostWire's media extractor) is part of FrostWire and is under the GPL v3.
+Telluride (FrostWire's media extractor): MIT.
+IceBridge relay (icebridge-rs): MIT.
+Their Rust libraries and license texts follow the notices below.
 
 ==============================================================================
 GNU LESSER GENERAL PUBLIC LICENSE, version 2.1 (I2P GeoIP API, PRNG)

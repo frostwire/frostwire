@@ -17,6 +17,17 @@ import org.junit.jupiter.api.Test;
 class OpenSourceNoticesTest {
 
   @Test
+  void rustLicensesFollowTheComponentNotices() throws Exception {
+    String text = OpenSourceNotices.load();
+    assertTrue(text.contains("Telluride (FrostWire's media extractor): MIT"));
+    assertFalse(text.matches("(?s).*Telluride[^\\n]*GPL.*"));
+    assertTrue(text.contains("icebridge-rs"));
+    int libraries = text.indexOf("RUST LIBRARIES");
+    assertTrue(libraries > text.indexOf("Telluride"));
+    assertTrue(text.indexOf("\ntokio ", libraries) > libraries);
+  }
+
+  @Test
   void theBundledNoticesListTheShippedComponentsAndCarryTheFullLicenseTexts() throws Exception {
     String text = OpenSourceNotices.load();
     assertTrue(text.length() > 60_000, "a whole notices file, not a stub");

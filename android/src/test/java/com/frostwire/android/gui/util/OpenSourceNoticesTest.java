@@ -7,6 +7,7 @@
 
 package com.frostwire.android.gui.util;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -20,6 +21,17 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = Application.class)
 public class OpenSourceNoticesTest {
+
+  @Test
+  public void rustLicensesFollowTheComponentNotices() throws Exception {
+    String text = OpenSourceNotices.load(RuntimeEnvironment.getApplication().getAssets());
+    assertTrue(text.contains("Telluride (FrostWire's media extractor): MIT"));
+    assertFalse(text.matches("(?s).*Telluride[^\\n]*GPL.*"));
+    assertTrue(text.contains("icebridge-rs"));
+    int libraries = text.indexOf("RUST LIBRARIES");
+    assertTrue(libraries > text.indexOf("Telluride"));
+    assertTrue(text.indexOf("\nserde ", libraries) > libraries);
+  }
 
   @Test
   public void theBundledNoticesListTheI2pComponentsAndCarryTheFullLicenseTexts() throws Exception {

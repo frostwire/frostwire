@@ -33,7 +33,7 @@ jobs:
   tooling-tests:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: python3 -m unittest discover -s tools/tests -p 'test_telluride_bump.py' -v
 
   bump:
@@ -50,7 +50,7 @@ jobs:
       CARGO_TERM_COLOR: always
       RUSTFLAGS: -D warnings
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: master
 
@@ -72,7 +72,7 @@ jobs:
         run: |
           # .gitmodules names the ssh URL; the runner has no key and the repository is public
           git config --global url."https://github.com/".insteadOf "git@github.com:"
-          git submodule update --init --depth 1 telluride
+          git submodule update --init --depth 1 telluride icebridge-rs
           git -C telluride fetch --depth 1 origin "refs/tags/telluride-build-$BUILD"
           git -C telluride checkout --detach FETCH_HEAD
           git -C telluride log --oneline -1
@@ -94,6 +94,8 @@ jobs:
             cargo update --manifest-path "$manifest" -p telluride-rs --precise "$BUILD.0.0"
           done
           make notices
+          python3 scripts/notices.py desktop
+          python3 scripts/notices.py android
           make fmt-check fuzz-lock check clippy clippy-security test doc
 
       - name: Commit and push to master
@@ -102,6 +104,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- telluride cli/Cargo.toml cli/Cargo.lock cli/fuzz/Cargo.lock cli/THIRD_PARTY.txt cli/changelog.txt desktop/changelog.txt android/changelog.txt
+          git add -- desktop/resources/licenses/RUST.txt android/assets/licenses/RUST.txt
           if git diff --cached --quiet; then
             echo "FrostWire already uses Telluride build $BUILD: nothing to push"
             echo "pushed=false" >> "$GITHUB_OUTPUT"
@@ -119,7 +122,7 @@ jobs:
         env:
           SHA: ${{ steps.push.outputs.sha }}
         run: |
-          workflows="tests.yml android-unit-tests.yml cli-ci.yml desktop-build.yml"
+          workflows="tests.yml android-unit-tests.yml cli-ci.yml cli-audit.yml desktop-build.yml"
           for wf in $workflows; do gh workflow run "$wf" --ref master; done
           ids=""
           for wf in $workflows; do

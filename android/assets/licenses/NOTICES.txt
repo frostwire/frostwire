@@ -48,7 +48,9 @@ Commons Lang and JCTools (Apache License 2.0), and public domain code by Doug Le
 (JSR-166) and by Robert Harder (Base64).
 RE2/J (Google): BSD 3-clause (The Go Authors).
 mp3agic (tags of MP3 files, a changed copy, https://github.com/mpatric/mp3agic): MIT.
-Telluride (FrostWire's media extractor, Rust) is part of FrostWire and is under the GPL v3.
+Telluride (FrostWire's media extractor): MIT.
+IceBridge relay (icebridge-rs): MIT.
+Their Rust libraries and license texts follow the notices below.
 
 ==============================================================================
 GNU LESSER GENERAL PUBLIC LICENSE, version 2.1 (I2P GeoIP API, PRNG)

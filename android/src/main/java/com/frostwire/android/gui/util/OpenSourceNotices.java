@@ -13,27 +13,26 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/**
- * The notices of the third-party software shipped in the app (I2P, libtorrent, jlibtorrent and the
- * libraries), bundled as the asset {@value #ASSET}: the list with each component's license, then
- * the full license texts, in English.
- */
+/** The bundled component notices followed by the generated Rust licenses. */
 public final class OpenSourceNotices {
-
-  /** Path of the notices file in the app's assets. */
+  /** Path of the component notices in the app's assets. */
   public static final String ASSET = "licenses/NOTICES.txt";
 
   private OpenSourceNotices() {}
 
   /**
-   * Reads the notices file. Blocking disk read: call it off the main thread.
+   * Reads both notices files. Blocking disk read: call it off the main thread.
    *
    * @param assets the app's asset manager
-   * @return the whole file as text
-   * @throws IOException if the asset is missing or unreadable
+   * @return the combined notices
+   * @throws IOException if either asset is missing or unreadable
    */
   public static String load(AssetManager assets) throws IOException {
-    try (InputStream in = assets.open(ASSET)) {
+    return read(assets, ASSET) + "\n" + read(assets, "licenses/RUST.txt");
+  }
+
+  private static String read(AssetManager assets, String name) throws IOException {
+    try (InputStream in = assets.open(name)) {
       ByteArrayOutputStream out = new ByteArrayOutputStream(128 * 1024);
       byte[] buffer = new byte[8192];
       int n;

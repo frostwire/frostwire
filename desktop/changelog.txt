@@ -131,6 +131,7 @@ FrostWire 7.2.4 UNRELEASED
    - update:Anonymous freeze reports tell a computer that is out of memory or busy with other programs from slow code in FrostWire, so the freezes we can fix stand out (#1692)
    - update:Anonymous freeze reports can now say which part of FrostWire held up the window (#1773)
    - update:FrostWire started from a terminal, and a standalone IceBridge relay, print how to support development next to their version: https://www.frostwire.com/give
+   - fix:The open source licenses list every Rust library in FrostWire, and say that Telluride is under the MIT license
 
 FrostWire 7.2.3 DEC/26/2026
    - fix:Video links find their videos again, and the About window shows Telluride's version, when FrostWire was moved to another folder after it first ran. In 7.2.2 a moved FrostWire no longer found Telluride or IceBridge, not even after a restart
