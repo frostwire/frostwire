@@ -113,6 +113,7 @@ FrostWire 7.2.4 UNRELEASED
    - fix:Options shows the DHT state and transfer limits you just chose, also when you change them while FrostWire is still starting. They could show the old values until the next restart
    - fix:Buttons, windows and lists shown for the first time are less likely to freeze FrostWire on a computer with a slow disk: more of what they need is read in the background while it starts
    - fix:On Windows, the splash screen and search filters are less likely to freeze while loading bold text. FrostWire prepares the font before showing the splash and reuses it (#1733)
+   - fix:The status bar is less likely to pause at startup on Windows. It uses the fixed size of the VPN-Drop protection control without measuring its text first (#1733)
    - fix:The first-run setup and the window for choosing a torrent's files load more of their letters in the background, so slow font files are less likely to freeze them (#1733)
    - fix:On Windows, the Seeding & Publishing setup page is less likely to pause while opening. FrostWire now loads the font for its bullet points in the background (#1733)
    - fix:Showing a transfer's status after a long pause is less likely to freeze the window. FrostWire keeps the badge's bold letters loaded (#1733)
