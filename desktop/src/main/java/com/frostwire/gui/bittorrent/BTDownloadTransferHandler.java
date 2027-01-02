@@ -36,8 +36,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import javax.swing.*;
 
@@ -104,44 +103,60 @@ final class BTDownloadTransferHandler extends LimeTransferHandler {
         clipboard,
         action,
         getSourceActions(source),
-        () -> createTransferable(source),
+        () ->
+            clipboardFor(
+                BTDownloadMediator.instance().getSelectedBTDownloads(),
+                TorrentUtil::getIgnorableFiles),
         (data, result) -> exportDone(source, data, result));
   }
 
   @Override
   protected Transferable createTransferable(JComponent c) {
-    BTDownload[] downloads = BTDownloadMediator.instance().getSelectedBTDownloads();
-    if (downloads.length > 0) {
-      return transferableFor(downloads, TorrentUtil::getIgnorableFiles);
+    return transferableFor(
+        BTDownloadMediator.instance().getSelectedBTDownloads(), TorrentUtil::getIgnorableFiles);
+  }
+
+  // X11 can request the copy after the transfer has been removed but its files kept.
+  FileTransferable clipboardFor(BTDownload[] downloads, Supplier<Set<File>> ignorable) {
+    return downloads.length == 0 ? null : new Export(downloads.clone(), ignorable).clipboard();
+  }
+
+  // Even with the same selection, completion and other torrents' exclusions can change between
+  // gestures. Share the background walk only among requests for the same drag.
+  FileTransferable transferableFor(BTDownload[] downloads, Supplier<Set<File>> ignorable) {
+    return downloads.length == 0 ? null : new Export(downloads.clone(), ignorable).drag();
+  }
+
+  private static final class Export {
+    private final BTDownload[] downloads;
+    private final CompletableFuture<List<File>> listing;
+    private volatile boolean invalid;
+
+    Export(BTDownload[] downloads, Supplier<Set<File>> ignorable) {
+      this.downloads = downloads;
+      listing =
+          CompletableFuture.supplyAsync(
+              () -> List.copyOf(listFiles(downloads, ignorable.get())),
+              DesktopParallelExecutor::execute);
     }
-    return null;
-  }
 
-  /**
-   * Walking a download's folder (and finding its incomplete parts) touches the disk, so it never
-   * runs on the EDT when the drag starts, and it starts on a background thread, not when a drop
-   * target asks. macOS asks on the EDT (the toolkit translates the data in a PeerEvent), so the
-   * walk started then froze the window for as long as the folder took to list (Icebase
-   * #5ca136ac5d64: 2.4 s of EDT CPU); by the time the user drops, the background walk is usually
-   * done and the target gets the list at once.
-   */
-  static FileTransferable transferableFor(BTDownload[] downloads, Supplier<Set<File>> ignorable) {
-    BTDownload[] dragged = downloads.clone();
-    FutureTask<List<File>> listing = new FutureTask<>(() -> listFiles(dragged, ignorable.get()));
-    DesktopParallelExecutor.execute(listing);
-    return FileTransferable.listedOnDrop(() -> listed(listing), () -> saveLocations(dragged));
-  }
+    FileTransferable clipboard() {
+      return FileTransferable.listedOnDrop(listing, () -> saveLocations(downloads), () -> true);
+    }
 
-  /** The background walk's files, waiting for it if the target asked before it finished. */
-  private static List<File> listed(FutureTask<List<File>> listing) {
-    try {
-      return listing.get();
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      return new ArrayList<>();
-    } catch (ExecutionException e) {
-      LOG.error("Error listing the dragged transfers' files", e);
-      return new ArrayList<>();
+    FileTransferable drag() {
+      return FileTransferable.listedOnDrop(
+          listing, () -> saveLocations(downloads), this::stillComplete);
+    }
+
+    private boolean stillComplete() {
+      for (BTDownload download : downloads) {
+        if (!download.isCompleted()) {
+          invalid = true;
+          break;
+        }
+      }
+      return !invalid;
     }
   }
 

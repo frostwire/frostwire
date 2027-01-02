@@ -12,11 +12,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.datatransfer.DataFlavor;
 import java.io.File;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -29,25 +34,46 @@ class FileTransferableDragImageTest {
 
   @Test
   void theDragImageShowsThePreviewWithoutListingTheFiles() throws Exception {
-    AtomicInteger listings = new AtomicInteger();
+    CompletableFuture<List<File>> listing = new CompletableFuture<>();
     File folder = new File("album");
     File track = new File("album/01.mp3");
     FileTransferable transferable =
-        FileTransferable.listedOnDrop(
-            () -> {
-              listings.incrementAndGet();
-              return List.of(track);
-            },
-            () -> List.of(folder));
+        FileTransferable.listedOnDrop(listing, () -> List.of(folder), () -> true);
 
     assertEquals(List.of(folder), transferable.filesForDragImage());
-    assertEquals(0, listings.get(), "drawing the drag image must not list the files");
-
+    listing.complete(List.of(track));
     @SuppressWarnings("unchecked")
     List<File> dropped = (List<File>) transferable.getTransferData(DataFlavor.javaFileListFlavor);
     assertEquals(List.of(track), dropped);
-    assertEquals(1, listings.get());
     assertEquals(List.of(track), transferable.filesForDragImage(), "once listed, the real files");
+  }
+
+  /** {@link File#toURI()} asks the disk whether the file is a folder. */
+  @Test
+  void linksToTheFilesAreMadeOffTheEdt() throws Exception {
+    Set<Boolean> askedOnEdt = ConcurrentHashMap.newKeySet();
+    File track =
+        new File("01.mp3") {
+          @Override
+          public URI toURI() {
+            askedOnEdt.add(SwingUtilities.isEventDispatchThread());
+            return super.toURI();
+          }
+        };
+    FileTransferable transferable =
+        FileTransferable.listedOnDrop(
+            CompletableFuture.completedFuture(List.of(track)), List::of, () -> true);
+    AtomicReference<Object> links = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          try {
+            links.set(transferable.getTransferData(FileTransferable.URIFlavor));
+          } catch (Exception e) {
+            links.set(e);
+          }
+        });
+    assertEquals(new File("01.mp3").toURI().toString(), links.get());
+    assertEquals(Set.of(false), askedOnEdt);
   }
 
   @Test

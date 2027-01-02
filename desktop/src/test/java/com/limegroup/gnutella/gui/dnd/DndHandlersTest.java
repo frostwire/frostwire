@@ -33,12 +33,14 @@ import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.io.File;
+import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -231,26 +233,25 @@ class DndHandlersTest {
   }
 
   @Test
-  void filesListedOnDropAreListedOnceAndOnlyWhenAsked() throws Exception {
-    int[] listed = {0};
-    File a = tmp.resolve("a.mp3").toFile();
-    File preview = tmp.resolve("preview.mp3").toFile();
-    FileTransferable t =
-        FileTransferable.listedOnDrop(
-            () -> {
-              listed[0]++;
-              return List.of(a);
-            },
-            () -> List.of(preview));
+  void localFlavorsStayAvailableWhileTheListingIsPending() throws Exception {
+    CompletableFuture<List<File>> listing = new CompletableFuture<>();
+    FileTransferable t = FileTransferable.listedOnDrop(listing, List::of, () -> true);
     assertTrue(
         DNDUtils.contains(t.getTransferDataFlavors(), FileTransferable.LISTED_ON_DROP_FLAVOR));
     assertEquals(Boolean.TRUE, t.getTransferData(FileTransferable.LISTED_ON_DROP_FLAVOR));
-    assertEquals(List.of(preview), t.filesForDragImage());
-    assertEquals(0, listed[0], "drawing the drag image doesn't list the files");
-    assertEquals(List.of(a), t.getTransferData(DataFlavor.javaFileListFlavor));
-    assertEquals(List.of(a), t.getTransferData(DataFlavor.javaFileListFlavor));
-    assertEquals(1, listed[0]);
-    assertEquals(List.of(a), t.filesForDragImage());
+    FutureTask<IOException> request =
+        new FutureTask<>(
+            () ->
+                assertThrows(
+                    IOException.class, () -> t.getTransferData(FileTransferable.URIFlavor)));
+    File file = tmp.resolve("track.mp3").toFile();
+    SwingUtilities.invokeLater(request);
+    try {
+      request.get(10, TimeUnit.SECONDS);
+    } finally {
+      listing.complete(List.of(file));
+    }
+    assertEquals(file.toURI().toString(), t.getTransferData(FileTransferable.URIFlavor));
   }
 
   @Test
@@ -429,13 +430,16 @@ class DndHandlersTest {
   @Test
   void defaultDropListsTransfersOffTheEdt() throws Exception {
     CompletableFuture<Boolean> listed = new CompletableFuture<>();
-    FileTransferable drag =
-        FileTransferable.listedOnDrop(
-            () -> {
-              listed.complete(SwingUtilities.isEventDispatchThread());
-              return List.of();
-            },
-            List::of);
+    File file =
+        new File("test.torrent") {
+          @Override
+          public boolean isFile() {
+            listed.complete(SwingUtilities.isEventDispatchThread());
+            return false;
+          }
+        };
+    CompletableFuture<List<File>> listing = new CompletableFuture<>();
+    FileTransferable drag = FileTransferable.listedOnDrop(listing, List::of, () -> true);
     // The native proxy is valid only during the drop. The worker must use the captured source.
     Transferable proxy =
         new Transferable() {
@@ -450,33 +454,29 @@ class DndHandlersTest {
           }
 
           @Override
-          public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
+          public Object getTransferData(DataFlavor flavor)
+              throws UnsupportedFlavorException, IOException {
             assertTrue(SwingUtilities.isEventDispatchThread());
             return drag.getTransferData(flavor);
           }
         };
     SwingUtilities.invokeAndWait(
         () -> assertTrue(DNDUtils.DEFAULT_TRANSFER_HANDLER.importData(null, proxy, null)));
+    listing.complete(List.of(file, file));
     assertFalse(listed.get(5, TimeUnit.SECONDS));
   }
 
   @Test
-  void singleFileDropListsOffTheEdtAndDeliversOnTheEdt() throws Exception {
-    CompletableFuture<Boolean> listed = new CompletableFuture<>();
+  void singleFileDropDeliversOnTheEdtWhenReady() throws Exception {
     CompletableFuture<File> delivered = new CompletableFuture<>();
     File file = tmp.resolve("song.mp3").toFile();
-    FileTransferable drag =
-        FileTransferable.listedOnDrop(
-            () -> {
-              listed.complete(SwingUtilities.isEventDispatchThread());
-              return List.of(file);
-            },
-            List::of);
+    CompletableFuture<List<File>> listing = new CompletableFuture<>();
+    FileTransferable drag = FileTransferable.listedOnDrop(listing, List::of, () -> true);
     FileOrFolderTransferHandler handler =
         new FileOrFolderTransferHandler(
             f -> delivered.complete(SwingUtilities.isEventDispatchThread() ? f : null));
     SwingUtilities.invokeAndWait(() -> assertTrue(handler.importData(null, drag)));
-    assertFalse(listed.get(5, TimeUnit.SECONDS));
+    listing.complete(List.of(file));
     assertEquals(file, delivered.get(5, TimeUnit.SECONDS));
   }
 }

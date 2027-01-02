@@ -18,6 +18,7 @@
 
 package com.limegroup.gnutella.gui.dnd;
 
+import com.frostwire.util.Logger;
 import com.frostwire.util.OSUtils;
 import com.limegroup.gnutella.gui.util.BackgroundQueuedExecutorService;
 import com.limegroup.gnutella.gui.util.DesktopParallelExecutor;
@@ -27,13 +28,19 @@ import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.io.File;
 import java.io.IOException;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import javax.swing.SwingUtilities;
 import javax.swing.TransferHandler;
 import javax.swing.UIManager;
@@ -50,7 +57,7 @@ public class FileTransferable implements Transferable {
   static final DataFlavor URIFlavor16 = createURIFlavor16();
 
   /**
-   * Marks a drag whose files are listed only on drop ({@link #listedOnDrop}: FrostWire's own
+   * Marks a drag whose files are listed in the background ({@link #listedOnDrop}: FrostWire's own
    * transfers), so a drop target can turn it down from its flavors without listing the files on the
    * EDT (GitHub #1511). JVM-local: other applications never see it.
    */
@@ -71,19 +78,31 @@ public class FileTransferable implements Transferable {
       return false;
     }
     FileTransferable source = (FileTransferable) drag.getTransferData(LOCAL_FILES);
-    DesktopParallelExecutor.execute(() -> consumer.accept(source.getFiles().toArray(File[]::new)));
+    source
+        .listing
+        .thenAcceptAsync(
+            files -> consumer.accept(files.toArray(File[]::new)), DesktopParallelExecutor::execute)
+        .exceptionally(
+            error -> {
+              Logger.getLogger(FileTransferable.class)
+                  .error("Error importing transfer files", error);
+              return null;
+            });
     return true;
   }
 
   private static final List<? extends FileTransfer> EMPTY_FILE_TRANSFER_LiST =
       Collections.emptyList();
+
+  /** Long enough for an ordinary folder after a quick drag, too short to be felt as a freeze. */
+  private static final long MAX_EDT_WAIT_MS = 200;
+
   private final List<File> files;
   private final List<? extends FileTransfer> lazyFiles;
-  private Supplier<List<File>> pendingFiles;
-  private boolean listedOnDrop;
-
-  /** What the drag image shows while {@link #pendingFiles} isn't listed yet. */
-  private Supplier<List<File>> preview = Collections::emptyList;
+  private CompletableFuture<List<File>> listing;
+  private CompletableFuture<String> uris;
+  private BooleanSupplier stillComplete;
+  private Supplier<List<File>> preview;
 
   /**
    * Creates a transferable for files that are already known.
@@ -95,26 +114,28 @@ public class FileTransferable implements Transferable {
   }
 
   /**
-   * Lists the files only when a drop target asks for them, once. Use it when listing touches the
-   * disk: drags start on the EDT, and most are cancelled or dropped on a target that never asks.
-   * The drag image shows {@code preview}: files known without touching the disk, so drawing it
-   * doesn't list the files on the EDT (GitHub #1459).
+   * Offers an immutable background listing while keeping the drag image and local drop flavors
+   * available immediately. External reads check the supplied completion predicate.
    */
   public static FileTransferable listedOnDrop(
-      Supplier<List<File>> files, Supplier<List<File>> preview) {
+      CompletableFuture<List<File>> listing,
+      Supplier<List<File>> preview,
+      BooleanSupplier stillComplete) {
     FileTransferable transferable = new FileTransferable(Collections.emptyList());
-    transferable.pendingFiles = files;
-    transferable.listedOnDrop = true;
+    transferable.listing = listing;
+    transferable.uris =
+        listing.thenApplyAsync(FileTransferable::uriList, DesktopParallelExecutor::execute);
     transferable.preview = preview;
+    transferable.stillComplete = stillComplete;
     return transferable;
   }
 
-  /**
-   * The files for the drag image: the preview while the files aren't listed yet, otherwise the
-   * files themselves. Never lists them.
-   */
-  synchronized List<File> filesForDragImage() {
-    return pendingFiles != null ? preview.get() : getFiles();
+  /** Returns the preview until the background listing succeeds. */
+  List<File> filesForDragImage() {
+    if (listing == null) {
+      return getFiles();
+    }
+    return listing.state() == Future.State.SUCCESS ? listing.resultNow() : preview.get();
   }
 
   FileTransferable(List<File> realFiles, List<? extends FileTransfer> lazyFiles) {
@@ -188,10 +209,6 @@ public class FileTransferable implements Transferable {
   }
 
   private synchronized List<File> getFiles() {
-    if (pendingFiles != null) {
-      files.addAll(pendingFiles.get());
-      pendingFiles = null;
-    }
     if (!lazyFiles.isEmpty()) {
       for (FileTransfer transfer : lazyFiles) {
         File f = transfer.getFile();
@@ -202,6 +219,36 @@ public class FileTransferable implements Transferable {
     return files;
   }
 
+  // JDK DataTransferer.convertData can dispatch native requests to the EDT. A worker waiting
+  // for the same listing must never hold the getFiles monitor in front of that request.
+  private <T> T export(CompletableFuture<T> prepared) throws IOException {
+    try {
+      T result =
+          prepared.get(
+              SwingUtilities.isEventDispatchThread() ? MAX_EDT_WAIT_MS : 30_000,
+              TimeUnit.MILLISECONDS);
+      if (!stillComplete.getAsBoolean()) {
+        throw new IOException("Transfer is no longer complete");
+      }
+      return result;
+    } catch (TimeoutException e) {
+      SwingUtilities.invokeLater(() -> UIManager.getLookAndFeel().provideErrorFeedback(null));
+      throw new IOException("Transfer files are not ready", e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException(e);
+    } catch (ExecutionException e) {
+      throw new IOException("Could not list transfer files", e.getCause());
+    }
+  }
+
+  /** One {@code file:} URI per line. {@link File#toURI()} touches the disk. */
+  private static String uriList(List<File> files) {
+    return files.stream()
+        .map(file -> file.toURI().toString())
+        .collect(Collectors.joining(System.lineSeparator()));
+  }
+
   /**
    * Returns the dragged files in the requested flavor. For {@code javaFileListFlavor} a {@code
    * List<File>}; for the {@code text/uri-list} flavors one {@code file:} URI per line, separated by
@@ -209,27 +256,19 @@ public class FileTransferable implements Transferable {
    * listed lazily are listed on the first call, which may touch the disk.
    *
    * @param flavor the requested flavor
+   * @throws IOException if the transfer files are unavailable
    * @throws UnsupportedFlavorException if the flavor is not offered
    */
-  public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
-    if (listedOnDrop && flavor.equals(LISTED_ON_DROP_FLAVOR)) {
+  public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException, IOException {
+    if (listing != null && flavor.equals(LISTED_ON_DROP_FLAVOR)) {
       return Boolean.TRUE;
-    } else if (listedOnDrop && flavor.equals(LOCAL_FILES)) {
+    } else if (listing != null && flavor.equals(LOCAL_FILES)) {
       return this;
     } else if (flavor.equals(DataFlavor.javaFileListFlavor)) {
-      return getFiles();
+      return listing == null ? getFiles() : export(listing);
     } else if ((URIFlavor != null && URIFlavor.equals(flavor))
         || (URIFlavor16 != null && URIFlavor16.equals(flavor))) {
-      StringBuilder sb = new StringBuilder();
-      String lineSep = System.getProperty("line.separator");
-      for (File file : getFiles()) {
-        URI uri = file.toURI();
-        if (sb.length() > 0) {
-          sb.append(lineSep);
-        }
-        sb.append(uri);
-      }
-      return sb.toString();
+      return listing == null ? uriList(getFiles()) : export(uris);
     } else {
       throw new UnsupportedFlavorException(flavor);
     }
@@ -237,7 +276,7 @@ public class FileTransferable implements Transferable {
 
   /**
    * Returns the offered flavors: the Java file list, the two {@code text/uri-list} flavors except
-   * on Windows, and {@link #LISTED_ON_DROP_FLAVOR} for a transferable that lists its files on drop.
+   * on Windows, and {@link #LISTED_ON_DROP_FLAVOR} for a transferable with a background listing.
    */
   public DataFlavor[] getTransferDataFlavors() {
     List<DataFlavor> flavors = new ArrayList<>();
@@ -246,7 +285,7 @@ public class FileTransferable implements Transferable {
       flavors.add(URIFlavor);
       flavors.add(URIFlavor16);
     }
-    if (listedOnDrop) {
+    if (listing != null) {
       flavors.add(LISTED_ON_DROP_FLAVOR);
       flavors.add(LOCAL_FILES);
     }
@@ -255,13 +294,13 @@ public class FileTransferable implements Transferable {
 
   /**
    * Returns whether the flavor is one of the file list, the two {@code text/uri-list} flavors or,
-   * for a transferable that lists its files on drop, {@link #LISTED_ON_DROP_FLAVOR}. Unlike {@link
+   * for a transferable with a background listing, {@link #LISTED_ON_DROP_FLAVOR}. Unlike {@link
    * #getTransferDataFlavors()} it does not exclude the URI flavors on Windows.
    *
    * @param flavor the flavor to test
    */
   public boolean isDataFlavorSupported(DataFlavor flavor) {
-    return (listedOnDrop && (flavor.equals(LISTED_ON_DROP_FLAVOR) || flavor.equals(LOCAL_FILES)))
+    return (listing != null && (flavor.equals(LISTED_ON_DROP_FLAVOR) || flavor.equals(LOCAL_FILES)))
         || flavor.equals(DataFlavor.javaFileListFlavor)
         || flavor.equals(URIFlavor)
         || flavor.equals(URIFlavor16);
